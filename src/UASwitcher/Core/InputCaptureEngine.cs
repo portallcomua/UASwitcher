@@ -6,7 +6,8 @@ public sealed class InputCaptureEngine : IDisposable
     private readonly InputBuffer _buffer=new();
     private readonly CorrectionEngine _engine;
     private nint _lastForeground,_lastFocus;
-    public bool Paused { get; set; }
+    private bool _paused;
+    public bool Paused { get=>_paused; set{_paused=value;if(value)_buffer.Clear();} }
     public event Action<string>? AlertRequested;
     public InputCaptureEngine(CorrectionEngine engine)
     {
@@ -24,7 +25,7 @@ public sealed class InputCaptureEngine : IDisposable
         var vk=(int)key.VirtualKey;
         if(vk==0x08){_buffer.Backspace();return;}
         if(vk is 0x25 or 0x26 or 0x27 or 0x28 or 0x23 or 0x24 or 0x2e or 0x09 or 0x1b){_buffer.Clear();return;}
-        if(Win32Input.IsControlDown()&&vk is 0x41 or 0x43 or 0x56 or 0x58){_buffer.Clear();return;}
+        if(Win32Input.IsControlDown()&&(vk is 0x41 or 0x43 or 0x56 or 0x58)){_buffer.Clear();return;}
         if(key.Character is not char ch||char.IsControl(ch))return;
         if(char.IsWhiteSpace(ch)){ProcessBuffer(foreground,focus,key.LayoutId);_buffer.Clear();return;}
         _buffer.Add(key);
@@ -34,8 +35,8 @@ public sealed class InputCaptureEngine : IDisposable
     {
         var raw=_buffer.Text;
         if(string.IsNullOrWhiteSpace(raw)||TechnicalTokenFilter.ShouldBypass(raw))return;
-        var start=0;while(start<raw.Length&&!IsWordChar(raw[start]))start++;
-        var end=raw.Length;while(end>start&&!IsWordChar(raw[end-1]))end--;
+        var end=raw.Length;while(end>0&&!IsWordChar(raw[end-1]))end--;
+        var start=end;while(start>0&&IsWordChar(raw[start-1]))start--;
         if(end<=start)return;
         var word=raw.Substring(start,end-start);
         var suffixLength=raw.Length-end;

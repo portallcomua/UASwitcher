@@ -24,7 +24,7 @@ public sealed class KeyboardHook : IDisposable
                 var hwnd=Win32Keyboard.GetForegroundWindow();
                 var thread=Win32Keyboard.GetWindowThreadProcessId(hwnd,out _);
                 var hkl=Win32Keyboard.GetKeyboardLayout(thread);
-                var state=new byte[256]; Win32Keyboard.GetKeyboardState(state);
+                var state=new byte[256]; Win32Keyboard.FillKeyboardState(state);
                 var chars=new char[8];
                 var count=Win32Keyboard.ToUnicodeEx(data.VkCode,data.ScanCode,state,chars,chars.Length,0,hkl);
                 char? ch=count>0?chars[0]:null;

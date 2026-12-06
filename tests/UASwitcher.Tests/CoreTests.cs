@@ -37,4 +37,13 @@ public sealed class CoreTests
     [Fact]
     public void AllowsSentenceEndingPeriod()
         => Assert.False(TechnicalTokenFilter.ShouldBypass("hello."));
+    [Fact]
+    public void DictionaryMatcherUsesTheCorrectSourceAndTargetLists()
+    {
+        var matcher=new DictionaryMatcher(new[]{"привіт"},new[]{"hello"});
+        Assert.True(matcher.ShouldConvert("ghbdsn",true,out var converted));
+        Assert.Equal("привіт",converted);
+        Assert.False(matcher.ShouldConvert("hello",true,out _));
+    }
+
 }

@@ -13,7 +13,7 @@ public sealed class InputCaptureEngine : IDisposable
     private readonly object _stateLock = new();
     private UndoEntry? _undo;
     private nint _lastForeground, _lastFocus;
-    private DateTime _lastInputUtc = DateTime.UtcNow;
+    private DateTime _lastInputUtc = DateTime.UtcNow;\n    private DateTime _lastCloudRequestUtc = DateTime.MinValue;
     private long _inputSequence;
     private bool _paused, _isPro;
     public bool Paused { get => _paused; set { _paused = value; if (value) { _buffer.Clear(); _undo = null; } } }
@@ -85,6 +85,11 @@ public sealed class InputCaptureEngine : IDisposable
             var settings = UserSettings.Load(AppPaths.Create().SettingsFile);
             if (settings.CloudAiEnabled && settings.CloudDataConsent && !string.IsNullOrWhiteSpace(settings.GeminiApiKeyProtected))
             {
+                lock (_stateLock)
+                {
+                    if (DateTime.UtcNow - _lastCloudRequestUtc < TimeSpan.FromSeconds(2)) return;
+                    _lastCloudRequestUtc = DateTime.UtcNow;
+                }
                 var previous = raw[..start];
                 if (previous.Length > 100) previous = previous[^100..];
                 _ = TryCloudCorrectionAsync(settings, foreground, focus, word, suffixLength, layoutId, previous, sequence);
@@ -101,8 +106,16 @@ public sealed class InputCaptureEngine : IDisposable
             var layout = layoutId == 0x0409 ? "EN" : layoutId == 0x0422 ? "UK" : "";
             if (layout == "") return;
             var result = await _cloudAi.CorrectAsync(settings, _isPro, layout, previousWords, word, manualSelection: false, ct: cts.Token);
-            if (result is null || result.Action != "REPLACE") return;
+            if (result is null) return;
             if (Paused || sequence != Interlocked.Read(ref _inputSequence)) return;
+            if (result.Action == "KEEP")
+            {
+                var source = layout;
+                var target = layout == "EN" ? "UK" : "EN";
+                _brain.Upsert(new BrainRule(word, source, target, word, "KEEP", 1, "GEMINI_AI", false));
+                return;
+            }
+            if (result.Action != "REPLACE") return;
             if (Win32Input.ForegroundWindow() != foreground || Win32Input.FocusedWindow(foreground) != focus) return;
             if (PrivacyGuard.IsPrivateOrExcluded()) return;
             var targetId = result.TargetLayout == "UK" ? 0x0422 : 0x0409;

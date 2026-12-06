@@ -2,18 +2,18 @@ using System.Text.Json;
 namespace UASwitcher.Core;
 public static class AppSettingsTransfer
 {
-    public sealed record BackupFile(int SchemaVersion,DateTimeOffset CreatedUtc,UserSettings Settings,IReadOnlyList<BrainRule> Rules);
+    public sealed record BackupFile(int SchemaVersion,DateTimeOffset CreatedUtc,UserSettings Settings,IReadOnlyList<BrainRule> Rules,IReadOnlyList<BrainFeedback>? Feedback);
     public static void Export(string settingsPath,BrainStore brain,string destination)
     {
         var settings=UserSettings.Load(settingsPath);
         settings.GeminiApiKeyProtected="";
-        var payload=new BackupFile(1,DateTimeOffset.UtcNow,settings,brain.LoadHotRules(100000));
+        var payload=new BackupFile(2,DateTimeOffset.UtcNow,settings,brain.LoadHotRules(100000),brain.LoadFeedback());
         File.WriteAllText(destination,JsonSerializer.Serialize(payload,new JsonSerializerOptions{WriteIndented=true}));
     }
     public static int Import(string settingsPath,BrainStore brain,string source)
     {
         var payload=JsonSerializer.Deserialize<BackupFile>(File.ReadAllText(source));
-        if(payload is null||payload.SchemaVersion!=1||payload.Settings is null||payload.Rules is null)
+        if(payload is null||payload.SchemaVersion is not (1 or 2)||payload.Settings is null||payload.Rules is null)
             throw new InvalidDataException("Файл резервної копії UASwitcher пошкоджений або має невідому версію.");
         var local=UserSettings.Load(settingsPath);
         payload.Settings.GeminiApiKeyProtected=local.GeminiApiKeyProtected;
@@ -25,6 +25,7 @@ public static class AppSettingsTransfer
             if(rule.Verdict is not ("REPLACE" or "KEEP" or "BLOCK_RU"))continue;
             brain.Upsert(rule);count++;
         }
+        if(payload.Feedback is not null)brain.ImportFeedback(payload.Feedback);
         return count;
     }
     public static void SaveQuickReplacement(BrainStore brain,string source,string replacement)

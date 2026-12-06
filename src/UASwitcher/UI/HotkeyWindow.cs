@@ -16,7 +16,7 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
 
     public HotkeyWindow()
     {
-        var cp = new CreateParams { Caption = "UASwitcher.ManualCorrection", Parent = new nint(-3) };
+        var cp = new CreateParams { Caption = "UASwitcher.ManualCorrection", Parent = (nint)(-3) };
         CreateHandle(cp);
         if (!RegisterHotKey(Handle, HotkeyId, ModControl | ModShift, VkJ))
         {

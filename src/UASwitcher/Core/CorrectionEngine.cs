@@ -18,7 +18,7 @@ public sealed class CorrectionEngine
         {
             if(learned.LockedByUser||learned.Verdict=="KEEP")return CorrectionResult.Keep(token,"PERSONAL_KEEP");
             if(learned.Verdict=="BLOCK_RU")return new CorrectionResult("BLOCK_RU",token,target,"PERSONAL_RU_RULE");
-            if(learned.Verdict=="REPLACE")return new CorrectionResult("REPLACE",learned.CorrectedText,target,"PERSONAL_BRAIN");
+            if(learned.Verdict=="REPLACE")return new CorrectionResult("REPLACE",learned.CorrectedText,target,learned.Source=="USER_QUICK_REPLACE"?"USER_QUICK_REPLACE":"PERSONAL_BRAIN");
         }
         var currentEnglish=current=="EN";
         if(_dictionary.ShouldConvert(token,currentEnglish,out var converted))

@@ -48,6 +48,9 @@ public sealed class TrayApplicationContext : ApplicationContext
         var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new ToolStripProfessionalRenderer() };
         menu.Items.Add(Localization.Get("settings"), null, (_, _) => OpenSettings());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Localization.Current==UiLanguage.Ukrainian?"Зберегти налаштування у файл…":"Export settings to file…", null, (_, _) => ExportSettings());
+        menu.Items.Add(Localization.Current==UiLanguage.Ukrainian?"Відновити налаштування з файлу…":"Restore settings from file…", null, (_, _) => ImportSettings());
+        menu.Items.Add(new ToolStripSeparator());
         var language = new ToolStripMenuItem(Localization.Get("language"));
         language.DropDownItems.Add("Українська", null, (_, _) => SetLanguage(UiLanguage.Ukrainian));
         language.DropDownItems.Add("English", null, (_, _) => SetLanguage(UiLanguage.English));
@@ -74,6 +77,9 @@ public sealed class TrayApplicationContext : ApplicationContext
         using var form = new SettingsForm(_paths, _brain, _paused);
         form.ShowDialog();
         var settings = UserSettings.Load(_paths.SettingsFile);
+        _capture.AutoCorrectionEnabled = settings.AutoCorrectionEnabled;
+        Localization.Current = settings.Language == "en" ? UiLanguage.English : UiLanguage.Ukrainian;
+        RebuildMenu();
         _ = VerifyProAsync(settings.PurchaserEmail);
     }
     private void ExportSettings()

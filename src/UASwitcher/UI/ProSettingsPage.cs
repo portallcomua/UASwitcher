@@ -16,6 +16,7 @@ public sealed class ProSettingsPage : TabPage
     private readonly Label _price=new(){AutoSize=true};
     private readonly LinkLabel _checkout=new(){AutoSize=true,Text=Localization.Get("buy_pro")};
     private readonly WebView2 _ad=new(){Dock=DockStyle.Fill};
+    private bool _initialized;
     public ProSettingsPage(AppPaths paths):base(Localization.Get("pro_ads"))
     {
         _paths=paths;_settings=UserSettings.Load(paths.SettingsFile);
@@ -52,7 +53,19 @@ public sealed class ProSettingsPage : TabPage
         layout.Controls.Add(card,0,0);layout.Controls.Add(adCard,0,1);
         layout.Controls.Add(new Label{Text=Localization.Get("key_note"),AutoSize=true,ForeColor=Color.DimGray},0,2);
         Controls.Add(layout);
-        Load+=async(_,_)=>{await LoadRemoteContentAsync();if(!string.IsNullOrWhiteSpace(_email.Text))await CheckProAsync();};
+
+    }
+    protected override void OnCreateControl()
+    {
+        base.OnCreateControl();
+        if(_initialized)return;
+        _initialized=true;
+        _=InitializeAsync();
+    }
+    private async Task InitializeAsync()
+    {
+        await LoadRemoteContentAsync();
+        if(!string.IsNullOrWhiteSpace(_email.Text))await CheckProAsync();
     }
     private void SaveSettings()
     {

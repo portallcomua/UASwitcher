@@ -7,8 +7,10 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly AppPaths _paths;
     private readonly BrainStore _brain;
-    private readonly InputCaptureEngine _capture;\n    private readonly HotkeyWindow _hotkey;
+    private readonly InputCaptureEngine _capture;
+    private readonly HotkeyWindow _hotkey;
     private bool _paused;
+
     public TrayApplicationContext(AppPaths paths, BrainStore brain)
     {
         _paths = paths; _brain = brain;
@@ -18,11 +20,17 @@ public sealed class TrayApplicationContext : ApplicationContext
         Localization.Current = settings.Language == "en" ? UiLanguage.English : UiLanguage.Ukrainian;
         _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "UASwitcher 2.0", Visible = true };
         _tray.MouseClick += TrayMouseClick;
-        _capture.AlertRequested += message => _tray.ShowBalloonTip(4500, "UASwitcher", message, ToolTipIcon.Warning);
+        _capture.AlertRequested += message => _tray.ShowBalloonTip(4500, "UASwitcher", message, ToolTipIcon.Info);
         RebuildMenu();
-        try { _capture.Start(); } catch (Exception ex) { _tray.ShowBalloonTip(4500, "UASwitcher", "Keyboard hook unavailable: " + ex.Message, ToolTipIcon.Error); }
+        _hotkey = new HotkeyWindow();
+        _hotkey.HotkeyPressed += () => _ = _capture.CorrectSelectionAsync();
+        if (!_hotkey.IsRegistered)
+            _tray.ShowBalloonTip(3500, "UASwitcher", "Ctrl+Shift+J is already in use; manual AI hotkey is unavailable.", ToolTipIcon.Warning);
+        try { _capture.Start(); }
+        catch (Exception ex) { _tray.ShowBalloonTip(4500, "UASwitcher", "Keyboard hook unavailable: " + ex.Message, ToolTipIcon.Error); }
         _ = VerifyProAsync(settings.PurchaserEmail);
     }
+
     private async Task VerifyProAsync(string email)
     {
         if (string.IsNullOrWhiteSpace(email)) return;
@@ -46,18 +54,28 @@ public sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(language);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Localization.Get("updates"), null, async (_, _) => await CheckUpdatesAsync());
-        menu.Items.Add(_paused ? Localization.Get("resume") : Localization.Get("pause"), null, (_, _) => { _paused = !_paused; _capture.Paused = _paused; _tray.Text = _paused ? "UASwitcher 2.0 — paused" : "UASwitcher 2.0"; RebuildMenu(); });
+        menu.Items.Add(_paused ? Localization.Get("resume") : Localization.Get("pause"), null, (_, _) =>
+        {
+            _paused = !_paused; _capture.Paused = _paused;
+            _tray.Text = _paused ? "UASwitcher 2.0 — paused" : "UASwitcher 2.0"; RebuildMenu();
+        });
         menu.Items.Add(Localization.Get("exit"), null, (_, _) => ExitThread());
         _tray.ContextMenuStrip = menu;
     }
-    private void SetLanguage(UiLanguage language) { Localization.Current = language; var settings = UserSettings.Load(_paths.SettingsFile); settings.Language = language == UiLanguage.English ? "en" : "uk"; settings.Save(_paths.SettingsFile); RebuildMenu(); }
+    private void SetLanguage(UiLanguage language)
+    {
+        Localization.Current = language;
+        var settings = UserSettings.Load(_paths.SettingsFile);
+        settings.Language = language == UiLanguage.English ? "en" : "uk";
+        settings.Save(_paths.SettingsFile); RebuildMenu();
+    }
     private void OpenSettings() { using var form = new SettingsForm(_paths, _brain, _paused); form.ShowDialog(); }
     private async Task CheckUpdatesAsync()
     {
         try
         {
             var release = await new GitHubUpdateClient().GetLatestAsync();
-            if (release is null) { MessageBox.Show("GitHub release not found."); return; }
+            if (release is null) { MessageBox.Show(Localization.Get("release_missing")); return; }
             var tag = release.Tag.TrimStart('v', 'V');
             var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 0);
             if (Version.TryParse(tag, out var latest) && latest > current)
@@ -69,7 +87,10 @@ public sealed class TrayApplicationContext : ApplicationContext
             }
             else MessageBox.Show(Localization.Get("up_to_date"), "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        catch (Exception ex) { MessageBox.Show("Update check failed: " + ex.Message, "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { MessageBox.Show(Localization.Get("update_failed") + ex.Message, "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
-    protected override void ExitThreadCore() { _capture.Dispose(); _tray.Visible = false; _tray.Dispose(); base.ExitThreadCore(); }
+    protected override void ExitThreadCore()
+    {
+        _hotkey.Dispose(); _capture.Dispose(); _tray.Visible = false; _tray.Dispose(); base.ExitThreadCore();
+    }
 }

@@ -93,6 +93,7 @@ public sealed class ProSettingsPage : TabPage
             _ad.CoreWebView2.Settings.IsScriptEnabled=false;
             _ad.CoreWebView2.Settings.AreDefaultContextMenusEnabled=false;
             _ad.CoreWebView2.Settings.AreDevToolsEnabled=false;
+            _ad.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Uri.TryCreate(e.Uri,UriKind.Absolute,out var target))Process.Start(new ProcessStartInfo(target.ToString()){UseShellExecute=true});};
             var ad=await _manager.GetSettingsAdAsync();
             var html=ad.Active?ad.Html:"<p>"+Localization.Get("no_ads")+"</p>";
             _ad.NavigateToString("<!doctype html><html><head><meta charset='utf-8'><style>body{font:14px Segoe UI,Arial;margin:12px;color:#334155}a{color:#2563eb}img{max-width:100%;height:auto;border-radius:10px}</style></head><body>"+html+"</body></html>");

@@ -1,4 +1,6 @@
 using UASwitcher.Core;
+using System.Diagnostics;
+using System.Reflection;
 namespace UASwitcher.UI;
 public sealed class TrayApplicationContext : ApplicationContext
 {
@@ -29,11 +31,33 @@ public sealed class TrayApplicationContext : ApplicationContext
         language.DropDownItems.Add("English",null,(_,_)=>SetLanguage(UiLanguage.English));
         menu.Items.Add(language);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Localization.Get("updates"),null,async(_,_)=>await CheckUpdatesAsync());
         menu.Items.Add(_paused?Localization.Get("resume"):Localization.Get("pause"),null,(_,_)=>{_paused=!_paused;_tray.Text=_paused?"UASwitcher 2.0 — paused":"UASwitcher 2.0";RebuildMenu();});
         menu.Items.Add(Localization.Get("exit"),null,(_,_)=>ExitThread());
         _tray.ContextMenuStrip=menu;
     }
     private void SetLanguage(UiLanguage language){Localization.Current=language;var settings=UserSettings.Load(_paths.SettingsFile);settings.Language=language==UiLanguage.English?"en":"uk";settings.Save(_paths.SettingsFile);RebuildMenu();}
     private void OpenSettings(){using var form=new SettingsForm(_paths,_brain,_paused);form.ShowDialog();}
+
+    private async Task CheckUpdatesAsync()
+    {
+        try
+        {
+            var release = await new GitHubUpdateClient().GetLatestAsync();
+            if (release is null) { MessageBox.Show("GitHub release not found."); return; }
+            var tag = release.Tag.TrimStart('v', 'V');
+            var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 0);
+            if (Version.TryParse(tag, out var latest) && latest > current)
+            {
+                var answer = MessageBox.Show(Localization.Get("update_found") + ": " + release.Tag + Environment.NewLine + Environment.NewLine + release.Notes,
+                    "UASwitcher", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (answer == DialogResult.Yes && Uri.TryCreate(release.Url, UriKind.Absolute, out var uri))
+                    Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
+            }
+            else MessageBox.Show(Localization.Get("up_to_date"), "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) { MessageBox.Show("Update check failed: " + ex.Message, "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    }
+
     protected override void ExitThreadCore(){_tray.Visible=false;_tray.Dispose();_brain.Dispose();base.ExitThreadCore();}
 }

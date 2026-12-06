@@ -6,6 +6,8 @@ public sealed class UserSettings
     public string GeminiApiKeyProtected { get; set; } = "";
     public string PurchaserEmail { get; set; } = "";
     public bool CloudAiEnabled { get; set; }
+    public bool CloudDataConsent { get; set; }
+    public string GeminiModelId { get; set; } = "gemini-3.8-flash";
     public static UserSettings Load(string path)
     {
         try { return JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(path)) ?? new(); }

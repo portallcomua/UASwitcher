@@ -7,15 +7,20 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly AppPaths _paths;
     private readonly BrainStore _brain;
+    private readonly InputCaptureEngine _capture;
     private bool _paused;
     public TrayApplicationContext(AppPaths paths, BrainStore brain)
     {
         _paths=paths; _brain=brain;
         var settings=UserSettings.Load(paths.SettingsFile);
+        var dictionary=DictionaryMatcher.LoadBundled();
+        _capture=new InputCaptureEngine(new CorrectionEngine(brain,dictionary));
         Localization.Current=settings.Language=="en"?UiLanguage.English:UiLanguage.Ukrainian;
         _tray=new NotifyIcon { Icon=SystemIcons.Application, Text="UASwitcher 2.0", Visible=true };
         _tray.MouseClick += TrayMouseClick;
+        _capture.AlertRequested+=message=>_tray.ShowBalloonTip(4500,"UASwitcher",message,ToolTipIcon.Warning);
         RebuildMenu();
+        try{_capture.Start();}catch(Exception ex){_tray.ShowBalloonTip(4500,"UASwitcher","Keyboard hook unavailable: "+ex.Message,ToolTipIcon.Error);}
     }
     private void TrayMouseClick(object? sender, MouseEventArgs e)
     {

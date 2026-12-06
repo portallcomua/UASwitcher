@@ -41,7 +41,7 @@ public sealed class InputCaptureEngine : IDisposable
         var focus=Win32Input.FocusedWindow(foreground);
         if(foreground!=_lastForeground||focus!=_lastFocus){_buffer.Clear();_lastForeground=foreground;_lastFocus=focus;}
         if(PrivacyGuard.IsPrivateOrExcluded()){_buffer.Clear();return;}
-        if(vk==0x08){_buffer.Backspace();return;}
+        if(vk==0x08){if(ctrl)_buffer.Clear();else _buffer.Backspace();return;}
         if(vk is 0x25 or 0x26 or 0x27 or 0x28 or 0x23 or 0x24 or 0x2e or 0x09 or 0x1b){_buffer.Clear();return;}
         if(ctrl&&(vk is 0x41 or 0x43 or 0x56 or 0x58 or 0x5A)){_buffer.Clear();return;}
         if(key.Character is not char ch||char.IsControl(ch))return;

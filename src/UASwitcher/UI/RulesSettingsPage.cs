@@ -3,31 +3,57 @@ namespace UASwitcher.UI;
 public sealed class RulesSettingsPage : TabPage
 {
     private readonly BrainStore _brain;
+    private readonly DataGridView _grid=new(){Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,RowHeadersVisible=false,BackgroundColor=Color.White,BorderStyle=BorderStyle.None};
+    private readonly TextBox _source=new(){Width=190,PlaceholderText="Наприклад: ццц"};
+    private readonly TextBox _replacement=new(){Width=260,PlaceholderText="Наприклад: сквира"};
     private readonly Label _status=new(){AutoSize=true,ForeColor=Color.DimGray};
     public RulesSettingsPage(BrainStore brain):base(Localization.Get("rules"))
     {
-        _brain=brain;BackColor=Color.FromArgb(246,248,251);Padding=new Padding(24);
-        var title=new Label{Text=Localization.Get("brain_io"),AutoSize=true,Font=new Font("Segoe UI Semibold",14),Location=new Point(24,24)};
-        var description=new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Експорт та імпорт особистих правил з brain.db у JSON.":"Export and import personal rules from brain.db as JSON.",AutoSize=true,Location=new Point(24,58)};
-        var export=new RoundedButton{Text=Localization.Current==UiLanguage.Ukrainian?"Експортувати бібліотеку":"Export library",Width=170,Height=38,Location=new Point(24,105)};
-        var import=new Button{Text=Localization.Current==UiLanguage.Ukrainian?"Імпортувати бібліотеку":"Import library",Width=170,Height=38,Location=new Point(210,105)};
-        _status.Location=new Point(24,160);
-        export.Click+=(_,_)=>Export();
-        import.Click+=(_,_)=>Import();
-        Controls.AddRange(new Control[]{title,description,export,import,_status});
+        _brain=brain;BackColor=Color.FromArgb(246,248,251);Padding=new Padding(18);
+        var title=new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Швидкі заміни":"Quick replacements",AutoSize=true,Font=new Font("Segoe UI Semibold",15),Location=new Point(18,14)};
+        var description=new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Створюйте власні скорочення. Після пробілу або розділового знака UASwitcher замінить слово. Правила зберігаються локально та входять у резервну копію.":"Create your own shortcuts. A word is replaced when you type a space or punctuation. Rules are stored locally and included in backups.",AutoSize=false,Width=680,Height=42,Location=new Point(20,48),ForeColor=Color.DimGray};
+        _source.Location=new Point(20,100);_replacement.Location=new Point(225,100);
+        var save=new RoundedButton{Text=Localization.Get("save"),Width=105,Height=32,Location=new Point(500,98)};
+        var delete=new Button{Text=Localization.Current==UiLanguage.Ukrainian?"Видалити":"Delete",Width=95,Height=32,Location=new Point(615,98)};
+        save.Click+=(_,_)=>SaveRule();delete.Click+=(_,_)=>DeleteRule();
+        _grid.Columns.Add("source",Localization.Current==UiLanguage.Ukrainian?"Що вводити":"When typed");
+        _grid.Columns.Add("replacement",Localization.Current==UiLanguage.Ukrainian?"На що замінити":"Replace with");
+        _grid.Location=new Point(20,145);_grid.Size=new Size(690,300);_grid.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+        _grid.SelectionChanged+=(_,_)=>LoadSelected();
+        _status.Location=new Point(20,455);_status.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
+        Controls.AddRange(new Control[]{title,description,_source,_replacement,save,delete,_grid,_status});
+        RefreshRules();
     }
-    private void Export()
+    private void RefreshRules()
     {
-        using var dialog=new SaveFileDialog{Filter="UASwitcher Brain (*.json)|*.json",FileName="brain_export.json"};
-        if(dialog.ShowDialog()!=DialogResult.OK)return;
-        try{BrainLibraryTransfer.Export(_brain,dialog.FileName);_status.Text=Localization.Current==UiLanguage.Ukrainian?"Бібліотеку експортовано":"Library exported";}
+        _grid.Rows.Clear();
+        foreach(var rule in _brain.LoadQuickReplacements().GroupBy(x=>x.RawToken,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()))
+            _grid.Rows.Add(rule.RawToken,rule.CorrectedText);
+    }
+    private void LoadSelected()
+    {
+        if(_grid.CurrentRow is null)return;
+        _source.Text=Convert.ToString(_grid.CurrentRow.Cells[0].Value)??"";
+        _replacement.Text=Convert.ToString(_grid.CurrentRow.Cells[1].Value)??"";
+    }
+    private void SaveRule()
+    {
+        try
+        {
+            var source=_source.Text.Trim();var replacement=_replacement.Text.Trim();
+            if(string.IsNullOrWhiteSpace(source)||string.IsNullOrWhiteSpace(replacement)){_status.Text=Localization.Current==UiLanguage.Ukrainian?"Заповніть обидва поля.":"Fill in both fields.";return;}
+            _brain.DeleteQuickReplacement(source);
+            AppSettingsTransfer.SaveQuickReplacement(_brain,source,replacement);
+            RefreshRules();_status.Text=Localization.Get("saved");
+        }
         catch(Exception ex){_status.Text=ex.Message;}
     }
-    private void Import()
+    private void DeleteRule()
     {
-        using var dialog=new OpenFileDialog{Filter="UASwitcher Brain (*.json)|*.json"};
-        if(dialog.ShowDialog()!=DialogResult.OK)return;
-        try{var count=BrainLibraryTransfer.Import(_brain,dialog.FileName);_status.Text=(Localization.Current==UiLanguage.Ukrainian?"Імпортовано правил: ":"Rules imported: ")+count;}
-        catch(Exception ex){_status.Text=ex.Message;}
+        var source=_source.Text.Trim();
+        if(source.Length==0&&_grid.CurrentRow is not null)source=Convert.ToString(_grid.CurrentRow.Cells[0].Value)??"";
+        if(source.Length==0)return;
+        _brain.DeleteQuickReplacement(source);_source.Clear();_replacement.Clear();RefreshRules();
+        _status.Text=Localization.Current==UiLanguage.Ukrainian?"Правило видалено":"Rule deleted";
     }
 }

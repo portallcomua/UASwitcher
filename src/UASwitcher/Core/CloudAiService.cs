@@ -33,6 +33,10 @@ public sealed class CloudAiService
             corrected.Length > 256 || corrected.Any(char.IsControl)) return null;
         var expected = activeLayout == "EN" ? "UK" : "EN";
         if (target != expected || corrected.Equals(buffer, StringComparison.Ordinal)) return null;
+        // Accept only a literal keyboard-layout mapping; the model may decide whether it is safe,
+        // but it is never allowed to invent, translate, or paraphrase replacement text.
+        var mapped = LayoutMapper.Convert(buffer, activeLayout == "EN");
+        if (!corrected.Equals(mapped, StringComparison.Ordinal)) return null;
         return new AiCorrection("REPLACE", target, corrected);
     }
 

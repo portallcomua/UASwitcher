@@ -62,7 +62,7 @@ public sealed class ProSettingsPage : TabPage
         _settings.GeminiModelId=_model.SelectedIndex==1?"gemini-3.1-flash-lite":"gemini-3.8-flash";
         _settings.SetGeminiApiKey(_apiKey.Text);
         _settings.Save(_paths.SettingsFile);
-        _status.Text="Налаштування збережено";
+        _status.Text=Localization.Get("saved");
     }
     private async Task CheckProAsync()
     {
@@ -70,15 +70,15 @@ public sealed class ProSettingsPage : TabPage
         try
         {
             var service=await _manager.GetServiceInfoAsync(_email.Text,"uk");
-            _price.Text=service.Enabled?"Ціна: "+service.Price:"PRO наразі не налаштовано в UA Project Manager";
+            _price.Text=service.Enabled?Localization.Get("price_prefix")+service.Price:Localization.Get("service_missing");
             _checkout.Tag=service.CheckoutUrl;
             _checkout.Visible=!string.IsNullOrWhiteSpace(service.CheckoutUrl);
             var result=await _manager.CheckProAsync(_email.Text,"");
             _apiKey.Enabled=result.IsPro;_cloud.Enabled=result.IsPro;_consent.Enabled=result.IsPro;_model.Enabled=result.IsPro;
             if(!result.IsPro){_cloud.Checked=false;_settings.CloudAiEnabled=false;_settings.Save(_paths.SettingsFile);}
-            _status.Text=result.IsPro?"PRO активовано":"Free — активної ліцензії не знайдено";
+            _status.Text=result.IsPro?Localization.Get("pro_active"):Localization.Get("free_license");
         }
-        catch(Exception ex){_status.Text="Не вдалося перевірити: "+ex.Message;}
+        catch(Exception ex){_status.Text=Localization.Get("pro_check_failed")+ex.Message;}
     }
     private void OpenCheckout()
     {

@@ -8,9 +8,11 @@ public sealed class CorrectionEngine
     {
         if(string.IsNullOrWhiteSpace(token)||TechnicalTokenFilter.ShouldBypass(token))
             return CorrectionResult.Keep(token,"TECHNICAL_OR_EMPTY");
+        if(layoutId==0x0419||RussianGuard.IsStrongRussian(token,layoutId))
+            return new CorrectionResult("BLOCK_RU",token,"UK","RU_GUARD");
         var current=layoutId switch{0x0409=>"EN",0x0422=>"UK",_=>""};
         if(current=="")return CorrectionResult.Keep(token,"UNSUPPORTED_LAYOUT");
-        if(RussianGuard.IsStrongRussian(token,layoutId))
+        if(false)
             return new CorrectionResult("BLOCK_RU",token,current,"RU_GUARD");
         var target=current=="EN"?"UK":"EN";
         var learned=_brain.Find(token,current,target);

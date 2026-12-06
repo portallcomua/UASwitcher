@@ -22,6 +22,11 @@ Runtime: Windows 10/11 x64, .NET 8 Windows Forms shell; native Win32 keyboard en
 - Cloud calls are opt-in, rate-limited, timeout-bounded and never receive password fields, excluded-app text, or private/incognito-window text.
 - No developer-owned proxy and no embedded developer API key.
 
+## Cloud AI provider
+- Default quality model: Gemini 3.8 Flash; optional lower-cost model: Gemini 3.1 Flash-Lite.
+- API key is sent directly to Google in the x-goog-api-key header, never to UA Project Manager, and is stored locally using Windows DPAPI.
+- Require an explicit consent checkbox before any text is sent. Warn that Google may use free-tier API requests to improve its products; the user must not send confidential or personal text.
+
 ## AI value statement
 Do not advertise an unmeasured quality percentage. Measure Free and PRO against the same frozen, manually reviewed phrase corpus. Publish the observed improvement as:
 (PRO correct cases - Free correct cases) / Free correct cases * 100%.
@@ -35,8 +40,10 @@ Capture foreground window, focused control, caret/selection state, input sequenc
 
 ## Product integration constraints
 - Freemius credentials and product/plan configuration belong in UA Project Manager, not in the executable.
-- The app must not embed a developer secret or invent a desktop entitlement endpoint. Implement the client only against a documented Project Manager public contract.
-- Ads are loaded from Project Manager's app/ad contract; cache safe creative metadata and provide an offline/empty state.
+- The app must not embed a developer secret or a proxy. Freemius Product ID, Plan ID, Product Secret Key and API Bearer Token remain in UA Project Manager; the desktop app uses only the public service contract.
+- Service slug and project slug: ua-switcher. Public Pay Box reads: GET /wp-json/upb/v1/service?service=ua-switcher&locale=uk and GET /wp-json/upb/v1/license/status?service=ua-switcher&email=PURCHASER_EMAIL.
+- Settings advertising reads: GET /wp-json/uapm/v1/ad/ua-switcher and GET /wp-json/uapm/v1/project-config/ua-switcher. No ad text or typed user content is sent with these requests.
+- Cache safe creative metadata and provide an offline/empty state. The ad response is displayed in a script-disabled WebView2 surface.
 - GitHub releases are the source of application updates.
 
 ## Delivery gates

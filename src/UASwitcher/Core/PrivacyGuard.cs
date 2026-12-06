@@ -20,6 +20,19 @@ public static class PrivacyGuard
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(nint hwnd,System.Text.StringBuilder text,int max);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd,int index);
+    private static bool IsUiAutomationPasswordField()
+    {
+        try
+        {
+            var type=Type.GetTypeFromProgID("UIAutomationClient.CUIAutomation");
+            if(type is null)return false;
+            dynamic automation=Activator.CreateInstance(type)!;
+            dynamic element=automation.GetFocusedElement();
+            object value=element.GetCurrentPropertyValue(30019);
+            return value is bool isPassword&&isPassword;
+        }
+        catch{return false;}
+    }
     public static bool IsPrivateOrExcluded()
     {
         var foreground=GetForegroundWindow();if(foreground==0)return true;
@@ -32,6 +45,7 @@ public static class PrivacyGuard
         var title=new System.Text.StringBuilder(512);GetWindowText(foreground,title,title.Capacity);
         var t=title.ToString();
         if(t.Contains("Incognito",StringComparison.OrdinalIgnoreCase)||t.Contains("InPrivate",StringComparison.OrdinalIgnoreCase)||t.Contains("Private Browsing",StringComparison.OrdinalIgnoreCase))return true;
+        if(IsUiAutomationPasswordField())return true;
         var info=new GuiThreadInfo{cbSize=Marshal.SizeOf<GuiThreadInfo>()};
         if(GetGUIThreadInfo(thread,ref info)&&info.hwndFocus!=0)
         {

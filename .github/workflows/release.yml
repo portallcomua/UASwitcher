@@ -12,13 +12,22 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Run regression suite
+        run: dotnet test tests/UASwitcher.Tests/UASwitcher.Tests.csproj -c Release
       - name: Publish portable x64
         run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
-      - name: Create ZIP
+      - name: Build Windows installer
         shell: pwsh
-        run: Compress-Archive -Path artifacts/portable/* -DestinationPath UASwitcher-${{ github.ref_name }}-win-x64.zip
+        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss /DAppVersion=${{ github.ref_name }} /DSourceDir=artifacts\portable /DOutputDir=artifacts\installer'
+      - name: Create portable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/portable/* -DestinationPath UASwitcher-${{ github.ref_name }}-win-x64-portable.zip
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: UASwitcher-${{ github.ref_name }}-win-x64.zip
+          files: |
+            UASwitcher-${{ github.ref_name }}-win-x64-portable.zip
+            artifacts/installer/UASwitcher-Setup-${{ github.ref_name }}.exe

@@ -1,8 +1,10 @@
 using Microsoft.Data.Sqlite;
+using System.Collections.Concurrent;
 namespace UASwitcher.Core;
 public sealed class BrainStore : IDisposable
 {
     private readonly SqliteConnection _db;
+    private readonly ConcurrentDictionary<string,BrainRule> _cache=new(StringComparer.Ordinal);
     public BrainStore(string path)
     {
         _db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path}.ToString());
@@ -23,24 +25,25 @@ public sealed class BrainStore : IDisposable
                 undo_count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(raw_token,source_layout,target_layout));
             """;
         cmd.ExecuteNonQuery();
+        foreach(var rule in LoadHotRules(100000))_cache[Key(rule.RawToken,rule.SourceLayout,rule.TargetLayout)]=rule;
     }
+    private static string Key(string raw,string source,string target)=>source+"\u001f"+target+"\u001f"+raw.ToUpperInvariant();
     public BrainRule? Find(string raw,string sourceLayout,string targetLayout)
-    {
-        using var cmd=_db.CreateCommand();
-        cmd.CommandText="SELECT raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user FROM brain_rules WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target LIMIT 1";
-        cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);
-        using var reader=cmd.ExecuteReader();
-        return reader.Read()?new BrainRule(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetInt32(5),reader.GetString(6),reader.GetBoolean(7)):null;
-    }
+        =>_cache.TryGetValue(Key(raw,sourceLayout,targetLayout),out var rule)?rule:null;
     public void Upsert(BrainRule rule)
     {
+        var key=Key(rule.RawToken,rule.SourceLayout,rule.TargetLayout);
+        _cache.TryGetValue(key,out var existing);
+        if(existing?.LockedByUser==true)return;
+        var hits=(existing?.HitsCount??0)+rule.HitsCount;
+        var stored=rule with{HitsCount=hits};
         using var cmd=_db.CreateCommand();
         cmd.CommandText="""
             INSERT INTO brain_rules(raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user)
             VALUES($raw,$source,$target,$fixed,$verdict,$hits,$origin,$locked)
             ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET
                 corrected_text=excluded.corrected_text,verdict=excluded.verdict,source=excluded.source,
-                hits_count=brain_rules.hits_count+excluded.hits_count,updated_utc=CURRENT_TIMESTAMP
+                hits_count=brain_rules.hits_count+excluded.hits_count,locked_by_user=excluded.locked_by_user,updated_utc=CURRENT_TIMESTAMP
             WHERE brain_rules.locked_by_user=0;
             """;
         cmd.Parameters.AddWithValue("$raw",rule.RawToken);cmd.Parameters.AddWithValue("$source",rule.SourceLayout);
@@ -48,12 +51,15 @@ public sealed class BrainStore : IDisposable
         cmd.Parameters.AddWithValue("$verdict",rule.Verdict);cmd.Parameters.AddWithValue("$hits",rule.HitsCount);
         cmd.Parameters.AddWithValue("$origin",rule.Source);cmd.Parameters.AddWithValue("$locked",rule.LockedByUser?1:0);
         cmd.ExecuteNonQuery();
+        _cache[key]=stored;
     }
     public void RegisterHit(string raw,string sourceLayout,string targetLayout)
     {
         using var cmd=_db.CreateCommand();
         cmd.CommandText="UPDATE brain_rules SET hits_count=hits_count+1,updated_utc=CURRENT_TIMESTAMP WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target AND locked_by_user=0";
         cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
+        var key=Key(raw,sourceLayout,targetLayout);
+        if(_cache.TryGetValue(key,out var rule)&&!rule.LockedByUser)_cache[key]=rule with{HitsCount=rule.HitsCount+1};
     }
     public int RegisterUndo(string raw,string sourceLayout,string targetLayout)
     {
@@ -85,7 +91,9 @@ public sealed class BrainStore : IDisposable
                 """;
             cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
         }
-        tx.Commit();return count;
+        tx.Commit();
+        if(count>=2)_cache[Key(raw,sourceLayout,targetLayout)]=new BrainRule(raw,sourceLayout,targetLayout,raw,"KEEP",0,"USER_MANUAL",true);
+        return count;
     }
     public IReadOnlyList<BrainRule> LoadHotRules(int limit=10000)
     {

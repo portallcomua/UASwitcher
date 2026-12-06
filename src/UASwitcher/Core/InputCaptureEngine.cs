@@ -1,4 +1,5 @@
 using UASwitcher.Native;
+using System.Windows.Forms;
 namespace UASwitcher.Core;
 
 public sealed class InputCaptureEngine : IDisposable
@@ -17,6 +18,7 @@ public sealed class InputCaptureEngine : IDisposable
     private bool _paused, _isPro;
     public bool Paused { get => _paused; set { _paused = value; if (value) { _buffer.Clear(); _undo = null; } } }
     public event Action<string>? AlertRequested;
+    public long InputSequence => Interlocked.Read(ref _inputSequence);
 
     public InputCaptureEngine(CorrectionEngine engine, BrainStore brain)
     {
@@ -109,6 +111,52 @@ public sealed class InputCaptureEngine : IDisposable
         }
         catch (OperationCanceledException) { }
         catch (Exception) { /* Cloud failures must never interrupt local typing. */ }
+    }
+
+    public async Task<bool> CorrectSelectionAsync()
+    {
+        if (!_isPro) { AlertRequested?.Invoke("Ручне AI-виправлення доступне в PRO."); return false; }
+        var settings = UserSettings.Load(AppPaths.Create().SettingsFile);
+        if (!settings.CloudAiEnabled || !settings.CloudDataConsent || string.IsNullOrWhiteSpace(settings.GeminiApiKeyProtected))
+        { AlertRequested?.Invoke("Спочатку увімкніть Gemini AI та згоду на надсилання тексту в налаштуваннях PRO."); return false; }
+        var foreground = Win32Input.ForegroundWindow();
+        var focus = Win32Input.FocusedWindow(foreground);
+        if (PrivacyGuard.IsPrivateOrExcluded()) return false;
+        var layoutId = Win32Input.CurrentLayoutId(foreground);
+        var layout = layoutId == 0x0409 ? "EN" : layoutId == 0x0422 ? "UK" : "";
+        if (layout == "") return false;
+        IDataObject? oldClipboard = null;
+        try
+        {
+            oldClipboard = Clipboard.GetDataObject();
+            SendKeys.SendWait("^c");
+            await Task.Delay(120);
+            var selected = Clipboard.ContainsText(TextDataFormat.UnicodeText) ? Clipboard.GetText(TextDataFormat.UnicodeText) : "";
+            if (oldClipboard is not null) Clipboard.SetDataObject(oldClipboard, true);
+            else Clipboard.Clear();
+            if (string.IsNullOrWhiteSpace(selected) || selected.Length > 512) return false;
+            var sequence = InputSequence;
+            var previous = selected.Length > 100 ? selected[..100] : selected;
+            var result = await _cloudAi.CorrectAsync(settings, _isPro, layout, previous, selected, true);
+            if (result is null || result.Action != "REPLACE") return false;
+            if (sequence != InputSequence || Win32Input.ForegroundWindow() != foreground ||
+                Win32Input.FocusedWindow(foreground) != focus || PrivacyGuard.IsPrivateOrExcluded()) return false;
+            Clipboard.SetText(result.CorrectedText, TextDataFormat.UnicodeText);
+            SendKeys.SendWait("^v");
+            await Task.Delay(150);
+            _brain.Upsert(new BrainRule(selected, layout, result.TargetLayout, result.CorrectedText, "REPLACE", 1, "GEMINI_MANUAL", false));
+            AlertRequested?.Invoke("Виділений текст виправлено за допомогою Gemini.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AlertRequested?.Invoke("Не вдалося виконати ручне AI-виправлення: " + ex.Message);
+            return false;
+        }
+        finally
+        {
+            try { if (oldClipboard is not null) Clipboard.SetDataObject(oldClipboard, true); else Clipboard.Clear(); } catch { }
+        }
     }
 
     private void ApplyReplacement(nint foreground, nint focus, string original, string corrected,

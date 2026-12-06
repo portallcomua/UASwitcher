@@ -51,16 +51,12 @@ public sealed class CoreTests
     {
         var root=Path.Combine(Path.GetTempPath(),"UASwitcher-test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try
-        {
-            using var brain=new BrainStore(Path.Combine(root,"brain.db"));
-            AppSettingsTransfer.SaveQuickReplacement(brain,"ццц","сквира");
-            var result=new CorrectionEngine(brain,new DictionaryMatcher()).Evaluate("ццц",0x0422);
-            Assert.Equal("REPLACE",result.Action);
-            Assert.Equal("сквира",result.Text);
-            Assert.Equal("USER_QUICK_REPLACE",result.Source);
-        }
-        finally{Directory.Delete(root,true);}
+        using var brain=new BrainStore(Path.Combine(root,"brain.db"));
+        AppSettingsTransfer.SaveQuickReplacement(brain,"ццц","сквира");
+        var result=new CorrectionEngine(brain,new DictionaryMatcher()).Evaluate("ццц",0x0422);
+        Assert.Equal("REPLACE",result.Action);
+        Assert.Equal("сквира",result.Text);
+        Assert.Equal("USER_QUICK_REPLACE",result.Source);
     }
 
     [Fact]
@@ -68,7 +64,6 @@ public sealed class CoreTests
     {
         var root=Path.Combine(Path.GetTempPath(),"UASwitcher-backup-test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try
         {
             var sourceSettings=Path.Combine(root,"source-settings.json");
             var targetSettings=Path.Combine(root,"target-settings.json");
@@ -91,7 +86,6 @@ public sealed class CoreTests
                 Assert.Contains(targetBrain.LoadQuickReplacements(),x=>x.RawToken=="ццц"&&x.CorrectedText=="сквира");
             }
         }
-        finally{Directory.Delete(root,true);}
     }
 
 }

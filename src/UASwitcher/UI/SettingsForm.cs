@@ -15,7 +15,7 @@ public sealed class SettingsForm : Form
         var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(16,8)};
         tabs.TabPages.Add(CreatePage(Localization.Get("main"),Localization.Get("startup"),Localization.Get("compatibility"),Localization.Get("hotkeys"),Localization.Get("auto_replace")));
         tabs.TabPages.Add(CreatePage(Localization.Get("ai"),Localization.Get("local_engine"),Localization.Get("brain"),Localization.Get("cloud_pro"),Localization.Get("key_privacy")));
-        tabs.TabPages.Add(CreatePage(Localization.Get("rules"),Localization.Get("app_exclusions"),Localization.Get("personal_rules"),Localization.Get("ru_guard"),Localization.Get("brain_io")));
+        tabs.TabPages.Add(new RulesSettingsPage(brain));
         tabs.TabPages.Add(new ProSettingsPage(paths));
         tabs.TabPages.Add(CreatePage(Localization.Get("stats"),Localization.Get("local_stats"),Localization.Get("phrase_tests"),Localization.Get("local_log")));
         Controls.Add(tabs); tabs.BringToFront();

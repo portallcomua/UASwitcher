@@ -18,6 +18,7 @@ public sealed class InputCaptureEngine : IDisposable
     private long _inputSequence;
     private bool _paused, _isPro;
     public bool Paused { get => _paused; set { _paused = value; if (value) { _buffer.Clear(); _undo = null; } } }
+    public bool AutoCorrectionEnabled { get; set; } = true;
     public event Action<string>? AlertRequested;
     public long InputSequence => Interlocked.Read(ref _inputSequence);
 
@@ -32,7 +33,7 @@ public sealed class InputCaptureEngine : IDisposable
 
     private void OnKeyPressed(object? sender, KeyStroke key)
     {
-        if (Paused) return;
+        if (Paused || !AutoCorrectionEnabled) return;
         var sequence = Interlocked.Increment(ref _inputSequence);
         var vk = (int)key.VirtualKey;
         if (DateTime.UtcNow - _lastInputUtc > TimeSpan.FromSeconds(30)) { _buffer.Clear(); _undo = null; }

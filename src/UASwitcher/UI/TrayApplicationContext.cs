@@ -16,9 +16,9 @@ public sealed class TrayApplicationContext : ApplicationContext
         _paths = paths; _brain = brain;
         var settings = UserSettings.Load(paths.SettingsFile);
         var dictionary = DictionaryMatcher.LoadBundled();
-        _capture = new InputCaptureEngine(new CorrectionEngine(brain, dictionary), brain);
+        _capture = new InputCaptureEngine(new CorrectionEngine(brain, dictionary), brain) { AutoCorrectionEnabled = settings.AutoCorrectionEnabled };
         Localization.Current = settings.Language == "en" ? UiLanguage.English : UiLanguage.Ukrainian;
-        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "UASwitcher 2.0", Visible = true };
+        var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;\n        _tray = new NotifyIcon { Icon = appIcon, Text = "UASwitcher 2.0", Visible = true };
         _tray.MouseClick += TrayMouseClick;
         _capture.AlertRequested += message => _tray.ShowBalloonTip(4500, "UASwitcher", message, ToolTipIcon.Info);
         RebuildMenu();
@@ -75,6 +75,28 @@ public sealed class TrayApplicationContext : ApplicationContext
         form.ShowDialog();
         var settings = UserSettings.Load(_paths.SettingsFile);
         _ = VerifyProAsync(settings.PurchaserEmail);
+    }
+    private void ExportSettings()
+    {
+        using var dialog=new SaveFileDialog{Filter="UASwitcher backup (*.uaswitcher.json)|*.uaswitcher.json|JSON (*.json)|*.json",FileName="UASwitcher-backup.json"};
+        if(dialog.ShowDialog()!=DialogResult.OK)return;
+        try{AppSettingsTransfer.Export(_paths.SettingsFile,_brain,dialog.FileName);_tray.ShowBalloonTip(3000,"UASwitcher",Localization.Current==UiLanguage.Ukrainian?"Налаштування та особисті правила збережено у файл.":"Settings and personal rules exported.",ToolTipIcon.Info);}
+        catch(Exception ex){MessageBox.Show(ex.Message,"UASwitcher",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+    }
+    private void ImportSettings()
+    {
+        using var dialog=new OpenFileDialog{Filter="UASwitcher backup (*.uaswitcher.json;*.json)|*.uaswitcher.json;*.json"};
+        if(dialog.ShowDialog()!=DialogResult.OK)return;
+        try
+        {
+            var count=AppSettingsTransfer.Import(_paths.SettingsFile,_brain,dialog.FileName);
+            var settings=UserSettings.Load(_paths.SettingsFile);
+            _capture.AutoCorrectionEnabled=settings.AutoCorrectionEnabled;
+            Localization.Current=settings.Language=="en"?UiLanguage.English:UiLanguage.Ukrainian;
+            RebuildMenu();_ = VerifyProAsync(settings.PurchaserEmail);
+            _tray.ShowBalloonTip(4000,"UASwitcher",(Localization.Current==UiLanguage.Ukrainian?"Відновлено правил: ":"Rules restored: ")+count,ToolTipIcon.Info);
+        }
+        catch(Exception ex){MessageBox.Show(ex.Message,"UASwitcher",MessageBoxButtons.OK,MessageBoxIcon.Error);}
     }
     private async Task CheckUpdatesAsync()
     {

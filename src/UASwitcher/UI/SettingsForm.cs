@@ -16,7 +16,7 @@ public sealed class SettingsForm : Form
         tabs.TabPages.Add(CreatePage("Основне","Автозапуск","Сумісність і затримки","Гарячі клавіші","Автоматична заміна"));
         tabs.TabPages.Add(CreatePage("AI / Режими","Локальний рушій і словники","Personal Brain (SQLite)","Хмарний AI доступний у PRO за власним API-ключем","Ключ зберігається локально та не передається UAServer"));
         tabs.TabPages.Add(CreatePage("Правила","Винятки програм","Особисті правила та заблоковані заміни","RU Guard","Імпорт / експорт бібліотеки"));
-        tabs.TabPages.Add(CreatePage("PRO та реклама","PRO — розширене AI-виправлення","Підключення через UA Project Manager","Рекламні пропозиції від UA Project Manager"));
+        tabs.TabPages.Add(new ProSettingsPage(paths));
         tabs.TabPages.Add(CreatePage("Статистика","Локальна статистика","Перевірка прикладів і тестування фраз","Журнал зберігається на цьому комп’ютері"));
         Controls.Add(tabs); tabs.BringToFront();
         var footer=new Panel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};

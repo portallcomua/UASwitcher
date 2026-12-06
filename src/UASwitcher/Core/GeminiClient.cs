@@ -27,13 +27,13 @@ public sealed class GeminiClient
                     items=new
                     {
                         type="OBJECT",
-                        properties=new
+                        properties=new Dictionary<string,object>
                         {
-                            raw=new{type="STRING"},fixedText=new{type="STRING"},
-                            action=new{type="STRING",@enum=new[]{"REPLACE","KEEP","BLOCK_RU"}},
-                            to=new{type="STRING",@enum=new[]{"UK","EN","RU",""}}
+                            ["raw"]=new{type="STRING"},["fixed"]=new{type="STRING"},
+                            ["action"]=new{type="STRING",@enum=new[]{"REPLACE","KEEP","BLOCK_RU"}},
+                            ["to"]=new{type="STRING",@enum=new[]{"UK","EN","RU",""}}
                         },
-                        required=new[]{"raw","fixedText","action","to"}
+                        required=new[]{"raw","fixed","action","to"}
                     }
                 }
             },

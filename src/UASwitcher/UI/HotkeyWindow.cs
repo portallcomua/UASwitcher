@@ -12,7 +12,7 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
     private static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(nint hwnd, int id);
-    public event Action? HotkeyPressed;
+    public event Action? HotkeyPressed;\n    public bool IsRegistered { get; private set; }
 
     public HotkeyWindow()
     {
@@ -20,8 +20,7 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
         CreateHandle(cp);
         if (!RegisterHotKey(Handle, HotkeyId, ModControl | ModShift, VkJ))
         {
-            DestroyHandle();
-            throw new InvalidOperationException("Could not register Ctrl+Shift+J. The hotkey may already be in use.");
+            DestroyHandle();\n            return;
         }
     }
     protected override void WndProc(ref Message m)

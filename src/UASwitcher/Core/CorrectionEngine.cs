@@ -12,8 +12,6 @@ public sealed class CorrectionEngine
             return new CorrectionResult("BLOCK_RU",token,"UK","RU_GUARD");
         var current=layoutId switch{0x0409=>"EN",0x0422=>"UK",_=>""};
         if(current=="")return CorrectionResult.Keep(token,"UNSUPPORTED_LAYOUT");
-        if(false)
-            return new CorrectionResult("BLOCK_RU",token,current,"RU_GUARD");
         var target=current=="EN"?"UK":"EN";
         var learned=_brain.Find(token,current,target);
         if(learned is not null)

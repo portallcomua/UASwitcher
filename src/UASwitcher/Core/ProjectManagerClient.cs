@@ -62,6 +62,7 @@ public sealed class ProjectManagerClient
             adsense.ValueKind == JsonValueKind.Object && adsense.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean());
     }
 }
+public sealed record ServiceInfo(bool Enabled,string Name,string Price,string CheckoutUrl,bool PrivatEnabled,string PrivatUrl);
 public sealed record ProStatus(bool IsPro, string Status, bool Lifetime, long Expires);
 public sealed record AdContent(bool Active, string Html);
 public sealed record ProjectDisplayConfig(bool AdvertisingAvailable, bool AdSenseEnabled);

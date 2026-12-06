@@ -41,7 +41,7 @@ Capture foreground window, focused control, caret/selection state, input sequenc
 ## Product integration constraints
 - Freemius credentials and product/plan configuration belong in UA Project Manager, not in the executable.
 - The app must not embed a developer secret or a proxy. Freemius Product ID, Plan ID, Product Secret Key and API Bearer Token remain in UA Project Manager; the desktop app uses only the public service contract.
-- Service slug and project slug: ua-switcher. Public Pay Box reads: GET /wp-json/upb/v1/service?service=ua-switcher&locale=uk and GET /wp-json/upb/v1/license/status?service=ua-switcher&email=PURCHASER_EMAIL.
+- Service slug and project slug: ua-switcher. Public Pay Box reads: GET /wp-json/upb/v1/service?service=ua-switcher&locale=uk and GET /wp-json/upb/v1/status?service=ua-switcher&email=PURCHASER_EMAIL.
 - Settings advertising reads: GET /wp-json/uapm/v1/ad/ua-switcher and GET /wp-json/uapm/v1/project-config/ua-switcher. No ad text or typed user content is sent with these requests.
 - Cache safe creative metadata and provide an offline/empty state. The ad response is displayed in a script-disabled WebView2 surface.
 - GitHub releases are the source of application updates.

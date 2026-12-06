@@ -65,6 +65,8 @@ public sealed class ProSettingsPage : TabPage
             _checkout.Tag=service.CheckoutUrl;
             _checkout.Visible=!string.IsNullOrWhiteSpace(service.CheckoutUrl);
             var result=await _manager.CheckProAsync(_email.Text,"");
+            _apiKey.Enabled=result.IsPro;_cloud.Enabled=result.IsPro;
+            if(!result.IsPro){_cloud.Checked=false;_settings.CloudAiEnabled=false;_settings.Save(_paths.SettingsFile);}
             _status.Text=result.IsPro?"PRO активовано":"Free — активної ліцензії не знайдено";
         }
         catch(Exception ex){_status.Text="Не вдалося перевірити: "+ex.Message;}

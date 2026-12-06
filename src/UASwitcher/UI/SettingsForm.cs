@@ -13,11 +13,11 @@ public sealed class SettingsForm : Form
         header.Controls.Add(new Label{Text="Local-first keyboard assistant",AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,48)});
         Controls.Add(header);
         var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(16,8)};
-        tabs.TabPages.Add(CreatePage("Основне","Автозапуск","Сумісність і затримки","Гарячі клавіші","Автоматична заміна"));
-        tabs.TabPages.Add(CreatePage("AI / Режими","Локальний рушій і словники","Personal Brain (SQLite)","Хмарний AI доступний у PRO за власним API-ключем","Ключ зберігається локально та не передається UAServer"));
-        tabs.TabPages.Add(CreatePage("Правила","Винятки програм","Особисті правила та заблоковані заміни","RU Guard","Імпорт / експорт бібліотеки"));
+        tabs.TabPages.Add(CreatePage(Localization.Get("main"),Localization.Get("startup"),Localization.Get("compatibility"),Localization.Get("hotkeys"),Localization.Get("auto_replace")));
+        tabs.TabPages.Add(CreatePage(Localization.Get("ai"),Localization.Get("local_engine"),Localization.Get("brain"),Localization.Get("cloud_pro"),Localization.Get("key_privacy")));
+        tabs.TabPages.Add(CreatePage(Localization.Get("rules"),Localization.Get("app_exclusions"),Localization.Get("personal_rules"),Localization.Get("ru_guard"),Localization.Get("brain_io")));
         tabs.TabPages.Add(new ProSettingsPage(paths));
-        tabs.TabPages.Add(CreatePage("Статистика","Локальна статистика","Перевірка прикладів і тестування фраз","Журнал зберігається на цьому комп’ютері"));
+        tabs.TabPages.Add(CreatePage(Localization.Get("stats"),Localization.Get("local_stats"),Localization.Get("phrase_tests"),Localization.Get("local_log")));
         Controls.Add(tabs); tabs.BringToFront();
         var footer=new Panel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};
         footer.Controls.Add(new Label{Text=paused?"Статус: пауза":"Статус: готовий",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(20,16)});

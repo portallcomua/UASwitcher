@@ -28,7 +28,9 @@ public static class Localization
         ["ad_title"]=("Реклама від UA Project Manager","Advertising from UA Project Manager"),
         ["no_ads"]=("Наразі рекламних пропозицій немає.","No advertising campaigns are available right now."),
         ["key_note"]=("Без власного проксі. API-ключ надсилається напряму Google і зберігається в Windows DPAPI.","No proxy server. The API key is sent directly to Google and stored using Windows DPAPI."),
-        ["ready"]=("Статус: готовий","Status: ready"),["paused"]=("Статус: пауза","Status: paused")
+        ["ready"]=("Статус: готовий","Status: ready"),["paused"]=("Статус: пауза","Status: paused"),
+        ["updates"]=("Перевірити оновлення","Check for updates"),["update_found"]=("Доступна нова версія","A new version is available"),
+        ["up_to_date"]=("Встановлено останню версію","You have the latest version")
     };
     public static string Get(string key) => Text.TryGetValue(key,out var pair) ? (Current==UiLanguage.Ukrainian?pair.Uk:pair.En) : key;
 }

@@ -46,4 +46,52 @@ public sealed class CoreTests
         Assert.False(matcher.ShouldConvert("hello",true,out _));
     }
 
+    [Fact]
+    public void CustomQuickReplacementIsAppliedBeforeDictionaryFallback()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"UASwitcher-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var brain=new BrainStore(Path.Combine(root,"brain.db"));
+            AppSettingsTransfer.SaveQuickReplacement(brain,"ццц","сквира");
+            var result=new CorrectionEngine(brain,new DictionaryMatcher()).Evaluate("ццц",0x0422);
+            Assert.Equal("REPLACE",result.Action);
+            Assert.Equal("сквира",result.Text);
+            Assert.Equal("USER_QUICK_REPLACE",result.Source);
+        }
+        finally{Directory.Delete(root,true);}
+    }
+
+    [Fact]
+    public void ProfileBackupRestoresSettingsAndCustomReplacementsWithoutApiSecret()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"UASwitcher-backup-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var sourceSettings=Path.Combine(root,"source-settings.json");
+            var targetSettings=Path.Combine(root,"target-settings.json");
+            var backup=Path.Combine(root,"profile.uaswitcher.json");
+            var settings=new UserSettings{Language="en",AutoCorrectionEnabled=false,CloudAiEnabled=true,CloudDataConsent=true};
+            settings.SetGeminiApiKey("test-secret");
+            settings.Save(sourceSettings);
+            using(var sourceBrain=new BrainStore(Path.Combine(root,"source.db")))
+            {
+                AppSettingsTransfer.SaveQuickReplacement(sourceBrain,"ццц","сквира");
+                AppSettingsTransfer.Export(sourceSettings,sourceBrain,backup);
+            }
+            using(var targetBrain=new BrainStore(Path.Combine(root,"target.db")))
+            {
+                AppSettingsTransfer.Import(targetSettings,targetBrain,backup);
+                var restored=UserSettings.Load(targetSettings);
+                Assert.Equal("en",restored.Language);
+                Assert.False(restored.AutoCorrectionEnabled);
+                Assert.Empty(restored.GeminiApiKeyProtected);
+                Assert.Contains(targetBrain.LoadQuickReplacements(),x=>x.RawToken=="ццц"&&x.CorrectedText=="сквира");
+            }
+        }
+        finally{Directory.Delete(root,true);}
+    }
+
 }

@@ -12,12 +12,12 @@ public sealed class ProjectManagerClient
         var query = new List<string> { "service=" + Uri.EscapeDataString(ServiceSlug) };
         if (!string.IsNullOrWhiteSpace(email)) query.Add("email=" + Uri.EscapeDataString(email.Trim()));
         if (!string.IsNullOrWhiteSpace(domain)) query.Add("domain=" + Uri.EscapeDataString(domain.Trim()));
-        var url = new Uri(new Uri(Site), "wp-json/upb/v1/license/status?" + string.Join("&", query));
+        var url = new Uri(new Uri(Site), "wp-json/upb/v1/status?" + string.Join("&", query));
         using var response = await _http.GetAsync(url, ct);
         response.EnsureSuccessStatusCode();
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var root = json.RootElement;
-        return new ProStatus(root.TryGetProperty("valid", out var valid) && valid.GetBoolean(),
+        return new ProStatus(root.TryGetProperty("premium", out var premium) && premium.GetBoolean(),
             root.TryGetProperty("status", out var status) ? status.GetString() ?? "unknown" : "unknown",
             root.TryGetProperty("lifetime", out var lifetime) && lifetime.GetBoolean(),
             root.TryGetProperty("expires", out var expires) && expires.TryGetInt64(out var ts) ? ts : 0);

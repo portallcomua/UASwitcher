@@ -69,7 +69,7 @@ public sealed class ProSettingsPage : TabPage
         SaveSettings();
         try
         {
-            var service=await _manager.GetServiceInfoAsync(_email.Text,"uk");
+            var service=await _manager.GetServiceInfoAsync(_email.Text,Localization.Current==UiLanguage.English?"en":"uk");
             _price.Text=service.Enabled?Localization.Get("price_prefix")+service.Price:Localization.Get("service_missing");
             _checkout.Tag=service.CheckoutUrl;
             _checkout.Visible=!string.IsNullOrWhiteSpace(service.CheckoutUrl);

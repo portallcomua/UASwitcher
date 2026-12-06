@@ -10,7 +10,7 @@ public sealed class SettingsForm : Form
         FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false;
         var header=new Panel{Dock=DockStyle.Top,Height=76,BackColor=Color.White,Padding=new Padding(24,15,24,10)};
         header.Controls.Add(new Label{Text="UASwitcher 2.0",AutoSize=true,Font=new Font("Segoe UI Semibold",18),ForeColor=Color.FromArgb(30,45,65),Location=new Point(22,17)});
-        header.Controls.Add(new Label{Text="Local-first keyboard assistant",AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,48)});
+        header.Controls.Add(new Label{Text=Localization.Get("subtitle"),AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,48)});
         Controls.Add(header);
         var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(16,8)};
         tabs.TabPages.Add(CreatePage(Localization.Get("main"),Localization.Get("startup"),Localization.Get("compatibility"),Localization.Get("hotkeys"),Localization.Get("auto_replace")));
@@ -20,7 +20,7 @@ public sealed class SettingsForm : Form
         tabs.TabPages.Add(CreatePage(Localization.Get("stats"),Localization.Get("local_stats"),Localization.Get("phrase_tests"),Localization.Get("local_log")));
         Controls.Add(tabs); tabs.BringToFront();
         var footer=new Panel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};
-        footer.Controls.Add(new Label{Text=paused?"Статус: пауза":"Статус: готовий",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(20,16)});
+        footer.Controls.Add(new Label{Text=Localization.Get(paused?"paused":"ready"),AutoSize=true,ForeColor=Color.DimGray,Location=new Point(20,16)});
         Controls.Add(footer);
     }
     private static TabPage CreatePage(string title,params string[] lines)

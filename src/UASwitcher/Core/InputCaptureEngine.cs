@@ -24,6 +24,7 @@ public sealed class InputCaptureEngine : IDisposable
         if(_undo is not null)
         {
             var undoKey=vk==0x13||(ctrl&&vk==0x5A)||vk==0x08;
+            if(vk is 0x10 or 0x11 or 0x12)return;
             var previous=_undo;_undo=null;
             if(undoKey&&TextReplacer.TryUndo(previous.Foreground,previous.Focus,previous.Original,previous.Corrected,previous.SuffixLength,previous.SourceLayoutId))
             {
@@ -65,8 +66,8 @@ public sealed class InputCaptureEngine : IDisposable
         }
         else if(result.Action=="BLOCK_RU")
         {
-            TextReplacer.TryReplace(foreground,focus,word,"",suffixLength,layoutId,0x0422);
-            AlertRequested?.Invoke("Увага: UASwitcher не працює з мовою агресора. Розкладку перемкнено на українську.");
+            var blocked=TextReplacer.TryReplace(foreground,focus,word,"",suffixLength,layoutId,0x0422);
+            if(blocked)AlertRequested?.Invoke("Увага: UASwitcher не працює з мовою агресора. Розкладку перемкнено на українську.");
         }
     }
     private static bool IsWordChar(char c)=>char.IsLetterOrDigit(c)||c=='\''||c=='’'||c=='-';

@@ -40,7 +40,8 @@ public static class TechnicalTokenFilter
         if(token.Contains('_')||token.Contains('#')||token.Contains('$'))return true;
         if(token.Any(char.IsDigit))return true;
         if(token.Any(char.IsUpper)&&token.Skip(1).Any(char.IsUpper))return true;
-        if(token.Contains('.')&&token.Any(char.IsLetter))return true;
+        var core=token.TrimEnd('.',',','!','?',':',';');
+        if(core.Contains('.')&&core.Any(char.IsLetter))return true;
         return false;
     }
 }

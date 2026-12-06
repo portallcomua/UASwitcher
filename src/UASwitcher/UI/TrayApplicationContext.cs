@@ -7,7 +7,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly AppPaths _paths;
     private readonly BrainStore _brain;
-    private readonly InputCaptureEngine _capture;
+    private readonly InputCaptureEngine _capture;\n    private readonly HotkeyWindow _hotkey;
     private bool _paused;
     public TrayApplicationContext(AppPaths paths, BrainStore brain)
     {

@@ -33,7 +33,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private async Task VerifyProAsync(string email)
     {
-        if (string.IsNullOrWhiteSpace(email)) return;
+        if (string.IsNullOrWhiteSpace(email)) { _capture.SetProActive(false); return; }
         try
         {
             var status = await new ProjectManagerClient().CheckProAsync(email, "");

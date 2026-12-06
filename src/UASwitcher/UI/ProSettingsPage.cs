@@ -5,7 +5,7 @@ namespace UASwitcher.UI;
 public sealed class ProSettingsPage : TabPage
 {
     private readonly AppPaths _paths;
-    private readonly UserSettings _settings;
+    private UserSettings _settings;
     private readonly ProjectManagerClient _manager = new();
     private readonly TextBox _email = new() { Width = 360, PlaceholderText = Localization.Get("email_placeholder") };
     private readonly TextBox _apiKey = new() { Width = 360, UseSystemPasswordChar = true, PlaceholderText = Localization.Get("api_key_placeholder") };
@@ -67,6 +67,7 @@ public sealed class ProSettingsPage : TabPage
     }
     private void SaveSettings()
     {
+        _settings = UserSettings.Load(_paths.SettingsFile);
         _settings.PurchaserEmail = _email.Text.Trim();
         if (_cloud.Enabled && _consent.Enabled)
         {

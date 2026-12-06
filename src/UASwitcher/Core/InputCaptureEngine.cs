@@ -160,6 +160,8 @@ public sealed class InputCaptureEngine : IDisposable
             if (result is null || result.Action != "REPLACE") return false;
             if (sequence != InputSequence || Win32Input.ForegroundWindow() != foreground ||
                 Win32Input.FocusedWindow(foreground) != focus || PrivacyGuard.IsPrivateOrExcluded()) return false;
+            var targetLayoutId = result.TargetLayout == "UK" ? 0x0422 : 0x0409;
+            if (!Win32Input.SwitchLayout(focus, targetLayoutId)) return false;
             Clipboard.SetText(result.CorrectedText, TextDataFormat.UnicodeText);
             SendKeys.SendWait("^v");
             await Task.Delay(150);

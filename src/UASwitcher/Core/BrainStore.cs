@@ -77,7 +77,12 @@ public sealed class BrainStore : IDisposable
         if(count>=2)
         {
             using var cmd=_db.CreateCommand();cmd.Transaction=tx;
-            cmd.CommandText="UPDATE brain_rules SET verdict='KEEP',locked_by_user=1,updated_utc=CURRENT_TIMESTAMP WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target";
+            cmd.CommandText="""
+                INSERT INTO brain_rules(raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user)
+                VALUES($raw,$source,$target,$raw,'KEEP',0,'USER_MANUAL',1)
+                ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET
+                    verdict='KEEP',locked_by_user=1,updated_utc=CURRENT_TIMESTAMP;
+                """;
             cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
         }
         tx.Commit();return count;

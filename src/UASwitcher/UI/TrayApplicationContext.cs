@@ -11,39 +11,47 @@ public sealed class TrayApplicationContext : ApplicationContext
     private bool _paused;
     public TrayApplicationContext(AppPaths paths, BrainStore brain)
     {
-        _paths=paths; _brain=brain;
-        var settings=UserSettings.Load(paths.SettingsFile);
-        var dictionary=DictionaryMatcher.LoadBundled();
-        _capture=new InputCaptureEngine(new CorrectionEngine(brain,dictionary),brain);
-        Localization.Current=settings.Language=="en"?UiLanguage.English:UiLanguage.Ukrainian;
-        _tray=new NotifyIcon { Icon=SystemIcons.Application, Text="UASwitcher 2.0", Visible=true };
+        _paths = paths; _brain = brain;
+        var settings = UserSettings.Load(paths.SettingsFile);
+        var dictionary = DictionaryMatcher.LoadBundled();
+        _capture = new InputCaptureEngine(new CorrectionEngine(brain, dictionary), brain);
+        Localization.Current = settings.Language == "en" ? UiLanguage.English : UiLanguage.Ukrainian;
+        _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "UASwitcher 2.0", Visible = true };
         _tray.MouseClick += TrayMouseClick;
-        _capture.AlertRequested+=message=>_tray.ShowBalloonTip(4500,"UASwitcher",message,ToolTipIcon.Warning);
+        _capture.AlertRequested += message => _tray.ShowBalloonTip(4500, "UASwitcher", message, ToolTipIcon.Warning);
         RebuildMenu();
-        try{_capture.Start();}catch(Exception ex){_tray.ShowBalloonTip(4500,"UASwitcher","Keyboard hook unavailable: "+ex.Message,ToolTipIcon.Error);}
+        try { _capture.Start(); } catch (Exception ex) { _tray.ShowBalloonTip(4500, "UASwitcher", "Keyboard hook unavailable: " + ex.Message, ToolTipIcon.Error); }
+        _ = VerifyProAsync(settings.PurchaserEmail);
     }
-    private void TrayMouseClick(object? sender, MouseEventArgs e)
+    private async Task VerifyProAsync(string email)
     {
-        if(e.Button==MouseButtons.Left) OpenSettings();
+        if (string.IsNullOrWhiteSpace(email)) return;
+        try
+        {
+            var status = await new ProjectManagerClient().CheckProAsync(email, "");
+            _capture.SetProActive(status.IsPro);
+            if (status.IsPro) _tray.ShowBalloonTip(2500, "UASwitcher PRO", Localization.Get("pro_active"), ToolTipIcon.Info);
+        }
+        catch { _capture.SetProActive(false); }
     }
+    private void TrayMouseClick(object? sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); }
     private void RebuildMenu()
     {
-        var menu=new ContextMenuStrip { ShowImageMargin=false, Renderer=new ToolStripProfessionalRenderer() };
-        menu.Items.Add(Localization.Get("settings"),null,(_,_)=>OpenSettings());
+        var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new ToolStripProfessionalRenderer() };
+        menu.Items.Add(Localization.Get("settings"), null, (_, _) => OpenSettings());
         menu.Items.Add(new ToolStripSeparator());
-        var language=new ToolStripMenuItem(Localization.Get("language"));
-        language.DropDownItems.Add("Українська",null,(_,_)=>SetLanguage(UiLanguage.Ukrainian));
-        language.DropDownItems.Add("English",null,(_,_)=>SetLanguage(UiLanguage.English));
+        var language = new ToolStripMenuItem(Localization.Get("language"));
+        language.DropDownItems.Add("Українська", null, (_, _) => SetLanguage(UiLanguage.Ukrainian));
+        language.DropDownItems.Add("English", null, (_, _) => SetLanguage(UiLanguage.English));
         menu.Items.Add(language);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Localization.Get("updates"),null,async(_,_)=>await CheckUpdatesAsync());
-        menu.Items.Add(_paused?Localization.Get("resume"):Localization.Get("pause"),null,(_,_)=>{_paused=!_paused;_capture.Paused=_paused;_tray.Text=_paused?"UASwitcher 2.0 — paused":"UASwitcher 2.0";RebuildMenu();});
-        menu.Items.Add(Localization.Get("exit"),null,(_,_)=>ExitThread());
-        _tray.ContextMenuStrip=menu;
+        menu.Items.Add(Localization.Get("updates"), null, async (_, _) => await CheckUpdatesAsync());
+        menu.Items.Add(_paused ? Localization.Get("resume") : Localization.Get("pause"), null, (_, _) => { _paused = !_paused; _capture.Paused = _paused; _tray.Text = _paused ? "UASwitcher 2.0 — paused" : "UASwitcher 2.0"; RebuildMenu(); });
+        menu.Items.Add(Localization.Get("exit"), null, (_, _) => ExitThread());
+        _tray.ContextMenuStrip = menu;
     }
-    private void SetLanguage(UiLanguage language){Localization.Current=language;var settings=UserSettings.Load(_paths.SettingsFile);settings.Language=language==UiLanguage.English?"en":"uk";settings.Save(_paths.SettingsFile);RebuildMenu();}
-    private void OpenSettings(){using var form=new SettingsForm(_paths,_brain,_paused);form.ShowDialog();}
-
+    private void SetLanguage(UiLanguage language) { Localization.Current = language; var settings = UserSettings.Load(_paths.SettingsFile); settings.Language = language == UiLanguage.English ? "en" : "uk"; settings.Save(_paths.SettingsFile); RebuildMenu(); }
+    private void OpenSettings() { using var form = new SettingsForm(_paths, _brain, _paused); form.ShowDialog(); }
     private async Task CheckUpdatesAsync()
     {
         try
@@ -63,6 +71,5 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex) { MessageBox.Show("Update check failed: " + ex.Message, "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
-
-    protected override void ExitThreadCore(){_capture.Dispose();_tray.Visible=false;_tray.Dispose();base.ExitThreadCore();}
+    protected override void ExitThreadCore() { _capture.Dispose(); _tray.Visible = false; _tray.Dispose(); base.ExitThreadCore(); }
 }

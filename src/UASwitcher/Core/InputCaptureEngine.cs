@@ -100,7 +100,7 @@ public sealed class InputCaptureEngine : IDisposable
         {
             var layout = layoutId == 0x0409 ? "EN" : layoutId == 0x0422 ? "UK" : "";
             if (layout == "") return;
-            var result = await _cloudAi.CorrectAsync(settings, _isPro, layout, previousWords, word, cts.Token);
+            var result = await _cloudAi.CorrectAsync(settings, _isPro, layout, previousWords, word, manualSelection: false, ct: cts.Token);
             if (result is null || result.Action != "REPLACE") return;
             if (Paused || sequence != Interlocked.Read(ref _inputSequence)) return;
             if (Win32Input.ForegroundWindow() != foreground || Win32Input.FocusedWindow(foreground) != focus) return;
@@ -129,6 +129,7 @@ public sealed class InputCaptureEngine : IDisposable
         try
         {
             oldClipboard = Clipboard.GetDataObject();
+            await Task.Delay(120); // let the global hotkey modifiers release
             SendKeys.SendWait("^c");
             await Task.Delay(120);
             var selected = Clipboard.ContainsText(TextDataFormat.UnicodeText) ? Clipboard.GetText(TextDataFormat.UnicodeText) : "";

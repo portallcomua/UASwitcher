@@ -5,6 +5,7 @@ public static class PrivacyGuard
 {
     private const int GwlStyle=-16;
     private const long EsPassword=0x20;
+    private static readonly string[] PrivateTitleKeywords={"Privat24","Приват24","Monobank","monobank","Ощадбанк","Oschadbank","Sense Bank","Raiffeisen","PUMB","Укрсиббанк","Укргазбанк","OTP Bank"};
     private static readonly HashSet<string> BlockedProcesses=new(StringComparer.OrdinalIgnoreCase)
     {
         "UASwitcher","KeePass","KeePassXC","1Password","1password","Bitwarden","LastPass","cmd","powershell","pwsh","WindowsTerminal","Code","devenv","idea64","rider64"
@@ -44,7 +45,7 @@ public static class PrivacyGuard
         }catch{return true;}
         var title=new System.Text.StringBuilder(512);GetWindowText(foreground,title,title.Capacity);
         var t=title.ToString();
-        if(t.Contains("Incognito",StringComparison.OrdinalIgnoreCase)||t.Contains("InPrivate",StringComparison.OrdinalIgnoreCase)||t.Contains("Private Browsing",StringComparison.OrdinalIgnoreCase))return true;
+        if(t.Contains("Incognito",StringComparison.OrdinalIgnoreCase)||t.Contains("InPrivate",StringComparison.OrdinalIgnoreCase)||t.Contains("Private Browsing",StringComparison.OrdinalIgnoreCase)||PrivateTitleKeywords.Any(x=>t.Contains(x,StringComparison.OrdinalIgnoreCase)))return true;
         if(IsUiAutomationPasswordField())return true;
         var info=new GuiThreadInfo{cbSize=Marshal.SizeOf<GuiThreadInfo>()};
         if(GetGUIThreadInfo(thread,ref info)&&info.hwndFocus!=0)

@@ -29,7 +29,9 @@ public sealed class KeyboardHook : IDisposable
                 var count=Win32Keyboard.ToUnicodeEx(data.VkCode,data.ScanCode,state,chars,chars.Length,0,hkl);
                 char? ch=count>0?chars[0]:null;
                 var id=unchecked((int)(long)hkl)&0xffff;
-                try{KeyPressed?.Invoke(this,new KeyStroke(data.VkCode,data.ScanCode,data.Flags,id,ch,false));}catch{}
+                var stroke=new KeyStroke(data.VkCode,data.ScanCode,data.Flags,id,ch,false);
+                try{KeyPressed?.Invoke(this,stroke);}catch{}
+                if(stroke.Handled)return (nint)1;
             }
         }
         return Win32Keyboard.CallNextHookEx(_hook,code,wParam,lParam);

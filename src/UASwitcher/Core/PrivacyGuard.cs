@@ -7,7 +7,7 @@ public static class PrivacyGuard
     private const long EsPassword=0x20;
     private static readonly HashSet<string> BlockedProcesses=new(StringComparer.OrdinalIgnoreCase)
     {
-        "KeePass","KeePassXC","1Password","1password","Bitwarden","LastPass","cmd","powershell","pwsh","WindowsTerminal","Code","devenv","idea64","rider64"
+        "UASwitcher","KeePass","KeePassXC","1Password","1password","Bitwarden","LastPass","cmd","powershell","pwsh","WindowsTerminal","Code","devenv","idea64","rider64"
     };
     [StructLayout(LayoutKind.Sequential)] private struct GuiThreadInfo
     {

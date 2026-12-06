@@ -24,7 +24,7 @@ public sealed class ProSettingsPage : TabPage
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,270));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
-        var card=new Panel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(18)};
+        var card=new RoundedPanel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(18)};
         var title=new Label{Text="UASwitcher PRO",Font=new Font("Segoe UI Semibold",14),AutoSize=true,Location=new Point(18,14)};
         var emailLabel=new Label{Text=Localization.Get("purchase_email"),AutoSize=true,Location=new Point(20,55)};
         _email.Location=new Point(20,78);_email.Text=_settings.PurchaserEmail;
@@ -36,8 +36,8 @@ public sealed class ProSettingsPage : TabPage
         _model.Location=new Point(405,140);_model.Items.AddRange(new object[]{"Gemini 3.8 Flash","Gemini 3.1 Flash-Lite"});_model.SelectedIndex=_settings.GeminiModelId=="gemini-3.1-flash-lite"?1:0;_model.Enabled=false;
         var costNote=new Label{Text=Localization.Get("cost_note"),AutoSize=true,Location=new Point(405,168),MaximumSize=new Size(360,34),ForeColor=Color.DimGray};
         var pricingLink=new LinkLabel{Text="Google API pricing",AutoSize=true,Location=new Point(405,205)};pricingLink.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing"){UseShellExecute=true});
-        var save=new Button{Text=Localization.Get("save"),Location=new Point(20,190),Width=110,Height=32};
-        var check=new Button{Text=Localization.Get("check_pro"),Location=new Point(140,190),Width=140,Height=32};
+        var save=new RoundedButton{Text=Localization.Get("save"),Location=new Point(20,190),Width=110,Height=32};
+        var check=new RoundedButton{Text=Localization.Get("check_pro"),Location=new Point(140,190),Width=140,Height=32};
         _status.Location=new Point(300,198);
         _price.Location=new Point(20,235);
         _checkout.Location=new Point(405,235);
@@ -45,7 +45,7 @@ public sealed class ProSettingsPage : TabPage
         check.Click+=async(_,_)=>await CheckProAsync();
         _checkout.LinkClicked+=(_,_)=>OpenCheckout();
         card.Controls.AddRange(new Control[]{title,emailLabel,_email,keyLabel,_apiKey,_cloud,_consent,modelLabel,_model,costNote,pricingLink,save,check,_status,_price,_checkout});
-        var adCard=new Panel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(8)};
+        var adCard=new RoundedPanel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(8)};
         adCard.Controls.Add(_ad);
         var adTitle=new Label{Text=Localization.Get("ad_title"),Dock=DockStyle.Top,Height=28,ForeColor=Color.DimGray};
         adCard.Controls.Add(adTitle);adTitle.BringToFront();

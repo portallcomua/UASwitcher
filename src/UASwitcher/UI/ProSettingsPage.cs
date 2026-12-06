@@ -10,7 +10,7 @@ public sealed class ProSettingsPage : TabPage
     private readonly TextBox _email=new(){Width=360,PlaceholderText="email"};
     private readonly TextBox _apiKey=new(){Width=360,UseSystemPasswordChar=true,PlaceholderText="Gemini API key"};
     private readonly CheckBox _cloud=new(){Text=Localization.Get("enable_cloud"),AutoSize=true};
-    private readonly CheckBox _consent=new(){Text=Localization.Get("cloud_consent"),AutoSize=true};
+    private readonly CheckBox _consent=new(){Text=Localization.Get("cloud_consent"),AutoSize=false,Width=360,Height=42};
     private readonly ComboBox _model=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=230};
     private readonly Label _status=new(){AutoSize=true,Text=Localization.Get("pro_not_checked")};
     private readonly Label _price=new(){AutoSize=true};
@@ -30,7 +30,12 @@ public sealed class ProSettingsPage : TabPage
         _email.Location=new Point(20,78);_email.Text=_settings.PurchaserEmail;
         var keyLabel=new Label{Text=Localization.Get("gemini_key"),AutoSize=true,Location=new Point(405,55)};
         _apiKey.Location=new Point(405,78);_apiKey.Text=_settings.GetGeminiApiKey();
-        _cloud.Location=new Point(20,118);_cloud.Checked=_settings.CloudAiEnabled;_apiKey.Enabled=false;_cloud.Enabled=false;\n        _consent.Location=new Point(20,148);_consent.Checked=_settings.CloudDataConsent;_consent.Enabled=false;\n        var modelLabel=new Label{Text=Localization.Get("model"),AutoSize=true,Location=new Point(405,118)};\n        _model.Location=new Point(405,140);_model.Items.AddRange(new object[]{"Gemini 3.8 Flash","Gemini 3.1 Flash-Lite"});_model.SelectedIndex=_settings.GeminiModelId=="gemini-3.1-flash-lite"?1:0;_model.Enabled=false;\n        var costNote=new Label{Text=Localization.Get("cost_note"),AutoSize=true,Location=new Point(405,168),MaximumSize=new Size(360,34),ForeColor=Color.DimGray};\n        var pricingLink=new LinkLabel{Text="Google API pricing",AutoSize=true,Location=new Point(405,205)};pricingLink.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing"){UseShellExecute=true});
+        _cloud.Location=new Point(20,118);_cloud.Checked=_settings.CloudAiEnabled;_apiKey.Enabled=false;_cloud.Enabled=false;
+        _consent.Location=new Point(20,148);_consent.Checked=_settings.CloudDataConsent;_consent.Enabled=false;
+        var modelLabel=new Label{Text=Localization.Get("model"),AutoSize=true,Location=new Point(405,118)};
+        _model.Location=new Point(405,140);_model.Items.AddRange(new object[]{"Gemini 3.8 Flash","Gemini 3.1 Flash-Lite"});_model.SelectedIndex=_settings.GeminiModelId=="gemini-3.1-flash-lite"?1:0;_model.Enabled=false;
+        var costNote=new Label{Text=Localization.Get("cost_note"),AutoSize=true,Location=new Point(405,168),MaximumSize=new Size(360,34),ForeColor=Color.DimGray};
+        var pricingLink=new LinkLabel{Text="Google API pricing",AutoSize=true,Location=new Point(405,205)};pricingLink.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing"){UseShellExecute=true});
         var save=new Button{Text=Localization.Get("save"),Location=new Point(20,190),Width=110,Height=32};
         var check=new Button{Text=Localization.Get("check_pro"),Location=new Point(140,190),Width=140,Height=32};
         _status.Location=new Point(300,198);
@@ -52,7 +57,9 @@ public sealed class ProSettingsPage : TabPage
     private void SaveSettings()
     {
         _settings.PurchaserEmail=_email.Text.Trim();
-        _settings.CloudAiEnabled=_cloud.Checked&&_consent.Checked;\n        _settings.CloudDataConsent=_consent.Checked;\n        _settings.GeminiModelId=_model.SelectedIndex==1?"gemini-3.1-flash-lite":"gemini-3.8-flash";
+        _settings.CloudAiEnabled=_cloud.Checked&&_consent.Checked;
+        _settings.CloudDataConsent=_consent.Checked;
+        _settings.GeminiModelId=_model.SelectedIndex==1?"gemini-3.1-flash-lite":"gemini-3.8-flash";
         _settings.SetGeminiApiKey(_apiKey.Text);
         _settings.Save(_paths.SettingsFile);
         _status.Text="Налаштування збережено";

@@ -63,7 +63,7 @@ public sealed class BrainStore : IDisposable
         lock(_dbLock)
         {
             using var cmd=_db.CreateCommand();
-            cmd.CommandText="DELETE FROM brain_rules WHERE raw_token=$raw AND source='USER_QUICK_REPLACE'";
+            cmd.CommandText="DELETE FROM brain_rules WHERE raw_token=$raw COLLATE NOCASE AND source='USER_QUICK_REPLACE'";
             cmd.Parameters.AddWithValue("$raw",rawToken);cmd.ExecuteNonQuery();
             foreach(var source in new[]{"UK","EN"})foreach(var target in new[]{"UK","EN"})
                 _cache.TryRemove(Key(rawToken,source,target),out _);

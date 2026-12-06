@@ -9,7 +9,7 @@ Native Windows 10/11 keyboard-layout assistant built with C#/.NET 8.
 ## AI behavior and privacy
 - Local deterministic correction always runs first. Gemini is called only when the local engine cannot make a confident decision.
 - Requests include only the uncertain token and up to 100 preceding characters as context; no full document, clipboard, or typed history is uploaded.
-- A cloud response is applied only if the same foreground window/focused control is still active and no further key has been typed while the request was pending.
+- A cloud response is applied only if the same foreground window/focused control is still active and no further key has been typed while the request was pending.\n- Manual selected-text correction is available with Ctrl+Shift+J; it runs only on an explicit user hotkey, temporarily uses the clipboard, and restores the previous clipboard content.
 - AI cannot translate, paraphrase, rewrite style, or change meaning. Uncertain answers are ignored; AI never overrides the deterministic Russian-language guard.
 - API keys are protected with Windows DPAPI for the current Windows user.
 - Cloud failures/timeouts never block typing; local correction remains available offline.

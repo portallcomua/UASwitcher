@@ -1,0 +1,46 @@
+namespace UASwitcher.Core;
+public sealed class CorrectionEngine
+{
+    private readonly BrainStore _brain;
+    private readonly DictionaryMatcher _dictionary;
+    public CorrectionEngine(BrainStore brain,DictionaryMatcher dictionary){_brain=brain;_dictionary=dictionary;}
+    public CorrectionResult Evaluate(string token,int layoutId)
+    {
+        if(string.IsNullOrWhiteSpace(token)||TechnicalTokenFilter.ShouldBypass(token))
+            return CorrectionResult.Keep(token,"TECHNICAL_OR_EMPTY");
+        var current=layoutId switch{0x0409=>"EN",0x0422=>"UK",_=>""};
+        if(current=="")return CorrectionResult.Keep(token,"UNSUPPORTED_LAYOUT");
+        if(RussianGuard.IsStrongRussian(token,layoutId))
+            return new CorrectionResult("BLOCK_RU",token,current,"RU_GUARD");
+        var target=current=="EN"?"UK":"EN";
+        var learned=_brain.Find(token,current,target);
+        if(learned is not null)
+        {
+            if(learned.LockedByUser||learned.Verdict=="KEEP")return CorrectionResult.Keep(token,"PERSONAL_KEEP");
+            if(learned.Verdict=="BLOCK_RU")return new CorrectionResult("BLOCK_RU",token,target,"PERSONAL_RU_RULE");
+            if(learned.Verdict=="REPLACE")return new CorrectionResult("REPLACE",learned.CorrectedText,target,"PERSONAL_BRAIN");
+        }
+        var currentEnglish=current=="EN";
+        if(_dictionary.ShouldConvert(token,currentEnglish,out var converted))
+            return new CorrectionResult("REPLACE",converted,target,"BASE_DICT");
+        return CorrectionResult.Keep(token,"NO_CONFIDENT_MATCH");
+    }
+}
+public sealed record CorrectionResult(string Action,string Text,string TargetLayout,string Source)
+{
+    public static CorrectionResult Keep(string text,string source)=>new("KEEP",text,"",source);
+}
+public static class TechnicalTokenFilter
+{
+    public static bool ShouldBypass(string token)
+    {
+        if(token.Length>160)return true;
+        if(token.Contains("://",StringComparison.Ordinal)||token.Contains('@')||token.Contains('/')||token.Contains('\\'))return true;
+        if(token.Contains("::",StringComparison.Ordinal)||token.Contains("->",StringComparison.Ordinal)||token.Contains("=>",StringComparison.Ordinal))return true;
+        if(token.Contains('_')||token.Contains('#')||token.Contains('$'))return true;
+        if(token.Any(char.IsDigit))return true;
+        if(token.Any(char.IsUpper)&&token.Skip(1).Any(char.IsUpper))return true;
+        if(token.Contains('.')&&token.Any(char.IsLetter))return true;
+        return false;
+    }
+}

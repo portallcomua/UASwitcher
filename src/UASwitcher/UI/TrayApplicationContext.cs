@@ -14,7 +14,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _paths=paths; _brain=brain;
         var settings=UserSettings.Load(paths.SettingsFile);
         var dictionary=DictionaryMatcher.LoadBundled();
-        _capture=new InputCaptureEngine(new CorrectionEngine(brain,dictionary));
+        _capture=new InputCaptureEngine(new CorrectionEngine(brain,dictionary),brain);
         Localization.Current=settings.Language=="en"?UiLanguage.English:UiLanguage.Ukrainian;
         _tray=new NotifyIcon { Icon=SystemIcons.Application, Text="UASwitcher 2.0", Visible=true };
         _tray.MouseClick += TrayMouseClick;

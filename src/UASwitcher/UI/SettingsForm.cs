@@ -2,32 +2,61 @@ using UASwitcher.Core;
 namespace UASwitcher.UI;
 public sealed class SettingsForm : Form
 {
-    public SettingsForm(AppPaths paths, BrainStore brain, bool paused)
+    private readonly AppPaths _paths;
+    private readonly UserSettings _settings;
+    private readonly CheckBox _autoCorrection=new(){AutoSize=true};
+    private readonly Label _saveStatus=new(){AutoSize=true,ForeColor=Color.SeaGreen};
+    public SettingsForm(AppPaths paths,BrainStore brain,bool paused)
     {
+        _paths=paths;_settings=UserSettings.Load(paths.SettingsFile);
         Text="UASwitcher 2.0 — "+Localization.Get("settings");
-        StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(760,540); Size=new Size(860,620);
-        BackColor=Color.FromArgb(246,248,251); Font=new Font("Segoe UI",9.5f);
-        FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false;
-        var header=new RoundedPanel{Dock=DockStyle.Top,Height=76,BackColor=Color.White,Padding=new Padding(24,15,24,10)};
-        header.Controls.Add(new Label{Text="UASwitcher 2.0",AutoSize=true,Font=new Font("Segoe UI Semibold",18),ForeColor=Color.FromArgb(30,45,65),Location=new Point(22,17)});
-        header.Controls.Add(new Label{Text=Localization.Get("subtitle"),AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,48)});
-        Controls.Add(header);
+        StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(780,560);Size=new Size(900,660);
+        BackColor=Color.FromArgb(246,248,251);Font=new Font("Segoe UI",9.5f);
+        FormBorderStyle=FormBorderStyle.Sizable;MaximizeBox=true;
+        try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
+        var header=new RoundedPanel{Dock=DockStyle.Top,Height=78,BackColor=Color.White,Padding=new Padding(24,15,24,10)};
+        header.Controls.Add(new Label{Text="UASwitcher 2.0",AutoSize=true,Font=new Font("Segoe UI Semibold",18),ForeColor=Color.FromArgb(30,45,65),Location=new Point(22,13)});
+        header.Controls.Add(new Label{Text=Localization.Get("subtitle"),AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,47)});
         var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(16,8)};
-        tabs.TabPages.Add(CreatePage(Localization.Get("main"),Localization.Get("startup"),Localization.Get("compatibility"),Localization.Get("hotkeys"),Localization.Get("auto_replace")));
-        tabs.TabPages.Add(CreatePage(Localization.Get("ai"),Localization.Get("local_engine"),Localization.Get("brain"),Localization.Get("cloud_pro"),Localization.Get("key_privacy"),Localization.Get("manual_ai_hotkey")));
+        tabs.TabPages.Add(CreateGeneralPage());
         tabs.TabPages.Add(new RulesSettingsPage(brain));
         tabs.TabPages.Add(new ProSettingsPage(paths));
-        tabs.TabPages.Add(CreatePage(Localization.Get("stats"),Localization.Get("local_stats"),Localization.Get("phrase_tests"),Localization.Get("local_log")));
-        Controls.Add(tabs); tabs.BringToFront();
-        var footer=new RoundedPanel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};
-        footer.Controls.Add(new Label{Text=Localization.Get(paused?"paused":"ready"),AutoSize=true,ForeColor=Color.DimGray,Location=new Point(20,16)});
-        Controls.Add(footer);
+        tabs.TabPages.Add(CreateStatsPage(brain));
+        var footer=new RoundedPanel{Dock=DockStyle.Bottom,Height=58,BackColor=Color.White};
+        var status=new Label{Text=Localization.Get(paused?"paused":"ready"),AutoSize=true,ForeColor=Color.DimGray,Location=new Point(20,20)};
+        footer.Controls.Add(status);
+        Controls.Add(tabs);Controls.Add(footer);Controls.Add(header);
     }
-    private static TabPage CreatePage(string title,params string[] lines)
+    private TabPage CreateGeneralPage()
     {
-        var page=new TabPage(title){BackColor=Color.FromArgb(246,248,251),Padding=new Padding(18)};
-        var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(8)};
-        foreach(var line in lines){var card=new RoundedPanel{Width=760,Height=58,BackColor=Color.White,Margin=new Padding(0,0,0,10),Padding=new Padding(16)};card.Controls.Add(new Label{Text=line,AutoSize=true,Location=new Point(16,19),ForeColor=Color.FromArgb(45,55,70)});panel.Controls.Add(card);}
-        page.Controls.Add(panel);return page;
+        var page=new TabPage(Localization.Get("main")){BackColor=Color.FromArgb(246,248,251),Padding=new Padding(24)};
+        var card=new RoundedPanel{Dock=DockStyle.Top,Height=190,BackColor=Color.White,Padding=new Padding(22)};
+        var title=new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Робота програми":"Application behavior",AutoSize=true,Font=new Font("Segoe UI Semibold",14),Location=new Point(22,18)};
+        _autoCorrection.Text=Localization.Current==UiLanguage.Ukrainian?"Автоматично виправляти помилкову розкладку під час набору":"Automatically correct mistyped keyboard layout";
+        _autoCorrection.Checked=_settings.AutoCorrectionEnabled;_autoCorrection.Location=new Point(24,66);
+        var note=new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Вимкнення зупиняє автоматичну обробку набору, але не вимикає ручне AI-виправлення Ctrl+Shift+J.":"Disabling this stops automatic typing correction but does not disable manual AI correction (Ctrl+Shift+J).",AutoSize=false,Width=700,Height=42,Location=new Point(24,96),ForeColor=Color.DimGray};
+        var save=new RoundedButton{Text=Localization.Get("save"),Width=130,Height=36,Location=new Point(24,145)};
+        save.Click+=(_,_)=>SaveGeneral();
+        _saveStatus.Location=new Point(170,155);
+        card.Controls.AddRange(new Control[]{title,_autoCorrection,note,save,_saveStatus});
+        page.Controls.Add(card);return page;
+    }
+    private void SaveGeneral()
+    {
+        _settings.AutoCorrectionEnabled=_autoCorrection.Checked;
+        _settings.Save(_paths.SettingsFile);
+        _saveStatus.Text=Localization.Get("saved");
+    }
+    private static TabPage CreateStatsPage(BrainStore brain)
+    {
+        var page=new TabPage(Localization.Get("stats")){BackColor=Color.FromArgb(246,248,251),Padding=new Padding(24)};
+        var rules=brain.LoadHotRules(100000);
+        var quick=brain.LoadQuickReplacements().Select(x=>x.RawToken).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var card=new RoundedPanel{Dock=DockStyle.Top,Height=180,BackColor=Color.White,Padding=new Padding(22)};
+        card.Controls.Add(new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Локальна база знань":"Local knowledge base",AutoSize=true,Font=new Font("Segoe UI Semibold",14),Location=new Point(22,18)});
+        card.Controls.Add(new Label{Text=(Localization.Current==UiLanguage.Ukrainian?"Збережених правил: ":"Saved rules: ")+rules.Count,AutoSize=true,Location=new Point(24,66)});
+        card.Controls.Add(new Label{Text=(Localization.Current==UiLanguage.Ukrainian?"Власних швидких замін: ":"Custom quick replacements: ")+quick,AutoSize=true,Location=new Point(24,98)});
+        card.Controls.Add(new Label{Text=Localization.Current==UiLanguage.Ukrainian?"База та правила зберігаються на цьому комп’ютері. Для перенесення використовуйте пункт «Зберегти налаштування у файл» у меню біля годинника.":"The database and rules are stored on this PC. To move them, use “Export settings to file” from the tray menu.",AutoSize=false,Width=700,Height=48,Location=new Point(24,128),ForeColor=Color.DimGray});
+        page.Controls.Add(card);return page;
     }
 }

@@ -13,8 +13,8 @@ public sealed class DictionaryMatcher
     {
         converted=LayoutMapper.Convert(word,currentEnglish);
         if(string.Equals(word,converted,StringComparison.Ordinal))return false;
-        var sourceKnown=IsKnown(word,!currentEnglish);
-        var targetKnown=IsKnown(converted,currentEnglish);
+        var sourceKnown=IsKnown(word,currentEnglish);
+        var targetKnown=IsKnown(converted,!currentEnglish);
         return targetKnown&&!sourceKnown;
     }
 }

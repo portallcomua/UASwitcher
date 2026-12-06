@@ -8,7 +8,7 @@ public sealed class SettingsForm : Form
         StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(760,540); Size=new Size(860,620);
         BackColor=Color.FromArgb(246,248,251); Font=new Font("Segoe UI",9.5f);
         FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false;
-        var header=new Panel{Dock=DockStyle.Top,Height=76,BackColor=Color.White,Padding=new Padding(24,15,24,10)};
+        var header=new RoundedPanel{Dock=DockStyle.Top,Height=76,BackColor=Color.White,Padding=new Padding(24,15,24,10)};
         header.Controls.Add(new Label{Text="UASwitcher 2.0",AutoSize=true,Font=new Font("Segoe UI Semibold",18),ForeColor=Color.FromArgb(30,45,65),Location=new Point(22,17)});
         header.Controls.Add(new Label{Text=Localization.Get("subtitle"),AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,48)});
         Controls.Add(header);
@@ -19,7 +19,7 @@ public sealed class SettingsForm : Form
         tabs.TabPages.Add(new ProSettingsPage(paths));
         tabs.TabPages.Add(CreatePage(Localization.Get("stats"),Localization.Get("local_stats"),Localization.Get("phrase_tests"),Localization.Get("local_log")));
         Controls.Add(tabs); tabs.BringToFront();
-        var footer=new Panel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};
+        var footer=new RoundedPanel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};
         footer.Controls.Add(new Label{Text=Localization.Get(paused?"paused":"ready"),AutoSize=true,ForeColor=Color.DimGray,Location=new Point(20,16)});
         Controls.Add(footer);
     }
@@ -27,7 +27,7 @@ public sealed class SettingsForm : Form
     {
         var page=new TabPage(title){BackColor=Color.FromArgb(246,248,251),Padding=new Padding(18)};
         var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(8)};
-        foreach(var line in lines){var card=new Panel{Width=760,Height=58,BackColor=Color.White,Margin=new Padding(0,0,0,10),Padding=new Padding(16)};card.Controls.Add(new Label{Text=line,AutoSize=true,Location=new Point(16,19),ForeColor=Color.FromArgb(45,55,70)});panel.Controls.Add(card);}
+        foreach(var line in lines){var card=new RoundedPanel{Width=760,Height=58,BackColor=Color.White,Margin=new Padding(0,0,0,10),Padding=new Padding(16)};card.Controls.Add(new Label{Text=line,AutoSize=true,Location=new Point(16,19),ForeColor=Color.FromArgb(45,55,70)});panel.Controls.Add(card);}
         page.Controls.Add(panel);return page;
     }
 }

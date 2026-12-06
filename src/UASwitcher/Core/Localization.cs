@@ -31,6 +31,11 @@ public static class Localization
         ["cloud_consent"]=("Погоджуюся надсилати неприхований текст до Google Gemini. На безкоштовному тарифі Google може використовувати запити для покращення своїх продуктів; не надсилайте конфіденційні дані.","I agree to send non-private text to Google Gemini. Google may use free-tier requests to improve its products; never send confidential data."),
         ["model"]=("Модель AI","AI model"),["cost_note"]=("Короткі запити зазвичай коштують частки цента; ціна залежить від моделі й тарифу Google.","Short requests typically cost fractions of a cent; pricing depends on the Google model and plan."),
         ["ready"]=("Статус: готовий","Status: ready"),["paused"]=("Статус: пауза","Status: paused"),
+        ["subtitle"]=("Локальний помічник розкладки клавіатури","Local-first keyboard layout assistant"),["saved"]=("Налаштування збережено","Settings saved"),
+        ["pro_active"]=("PRO активовано","PRO is active"),["free_license"]=("Free — активної ліцензії не знайдено","Free — no active license found"),
+        ["service_missing"]=("PRO-послугу не налаштовано в UA Project Manager","PRO service is not configured in UA Project Manager"),
+        ["price_prefix"]=("Ціна: ","Price: "),["pro_check_failed"]=("Не вдалося перевірити: ","Could not verify: "),
+        ["release_missing"]=("Реліз GitHub не знайдено","GitHub release not found"),["update_failed"]=("Не вдалося перевірити оновлення: ","Update check failed: "),
         ["updates"]=("Перевірити оновлення","Check for updates"),["update_found"]=("Доступна нова версія","A new version is available"),
         ["up_to_date"]=("Встановлено останню версію","You have the latest version")
     };

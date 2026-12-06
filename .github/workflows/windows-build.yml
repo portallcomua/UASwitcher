@@ -16,7 +16,7 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Restore
         run: dotnet restore src/UASwitcher/UASwitcher.csproj
-      - name: Run core regression suite
+      - name: Run core regression suite after mapper repair
         run: dotnet test tests/UASwitcher.Tests/UASwitcher.Tests.csproj -c Release
       - name: Publish portable x64
         run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable

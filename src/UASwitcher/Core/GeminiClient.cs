@@ -27,7 +27,7 @@ public sealed class GeminiClient
         var body = new
         {
             system_instruction = new { parts = new[] { new { text = prompt } } },
-            generationConfig = new { temperature = 0, maxOutputTokens = 128, responseMimeType = "application/json", responseSchema = schema },
+            generationConfig = new { temperature = 0, maxOutputTokens = manualSelection ? 512 : 128, responseMimeType = "application/json", responseSchema = schema },
             contents = new[] { new { role = "user", parts = new[] { new { text = JsonSerializer.Serialize(new { active_layout = activeLayout, previous_context = previousWords, raw_token = buffer }) } } } }
         };
         var safeModel = string.IsNullOrWhiteSpace(modelId) ? "gemini-3.8-flash" : modelId.Trim();

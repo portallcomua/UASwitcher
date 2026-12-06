@@ -1,10 +1,19 @@
-# UASwitcher
+# UASwitcher 2.0
 
-Place `icon.ico` in the same folder as `UaSwitcher.ahk`. The script uses it
-for the tray and desktop/startup shortcuts when present; compiled builds also
-use it as their main icon. If the file is absent, the tray uses AutoHotkey's
-default icon and shortcuts use the script or executable icon.
+Native Windows 10/11 keyboard-layout assistant. The 2.0 rewrite is being built in C#/.NET 8; the legacy AutoHotkey implementation is retained only as a reference for mappings and dictionary material.
 
-On launch, the script creates `UASwitcherPro.lnk` on the desktop and in the
-user's Startup folder, and applies the icon to those shortcuts. Right-clicking
-the tray icon opens the menu with Settings, Open Log, and Exit.
+## Editions
+- **Free:** local-first correction engine, dictionaries, SQLite Personal Brain, RU Guard, safe undo, import/export, community dictionary updates, bilingual interface and GitHub updates.
+- **PRO:** everything in Free plus optional Gemini-powered contextual correction using the user's own API key. No developer proxy and no embedded API key.
+
+## Build
+Requires Windows and .NET 8 SDK:
+```powershell
+dotnet restore src/UASwitcher/UASwitcher.csproj
+dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+## Current implementation status
+The native .NET desktop shell, tray entry points, bilingual tray menu, settings shell, SQLite Brain schema and Windows CI workflow are the initial foundation. The keyboard hook, correction pipeline, privacy filters, updater, Gemini client and Project Manager integration remain staged implementation work; this repository does not yet represent a feature-complete release.
+
+See docs/IMPLEMENTATION-PLAN-2.0.md for the agreed architecture and release gates.

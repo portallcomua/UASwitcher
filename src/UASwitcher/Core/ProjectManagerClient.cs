@@ -22,6 +22,23 @@ public sealed class ProjectManagerClient
             root.TryGetProperty("lifetime", out var lifetime) && lifetime.GetBoolean(),
             root.TryGetProperty("expires", out var expires) && expires.TryGetInt64(out var ts) ? ts : 0);
     }
+    public async Task<ServiceInfo> GetServiceInfoAsync(string email, string locale, CancellationToken ct = default)
+    {
+        var query = "service=" + Uri.EscapeDataString(ServiceSlug) + "&locale=" + Uri.EscapeDataString(locale);
+        if (!string.IsNullOrWhiteSpace(email)) query += "&email=" + Uri.EscapeDataString(email.Trim());
+        var url = new Uri(new Uri(Site), "wp-json/upb/v1/service?" + query);
+        using var response = await _http.GetAsync(url, ct);
+        response.EnsureSuccessStatusCode();
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var root = json.RootElement;
+        return new ServiceInfo(
+            root.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean(),
+            root.TryGetProperty("name", out var name) ? name.GetString() ?? "UASwitcher PRO" : "UASwitcher PRO",
+            root.TryGetProperty("price", out var price) ? price.GetString() ?? "" : "",
+            root.TryGetProperty("checkout_url", out var checkout) ? checkout.GetString() ?? "" : "",
+            root.TryGetProperty("privat_enabled", out var privat) && privat.GetBoolean(),
+            root.TryGetProperty("privat_url", out var privatUrl) ? privatUrl.GetString() ?? "" : "");
+    }
     public async Task<AdContent> GetSettingsAdAsync(CancellationToken ct = default)
     {
         var url = new Uri(new Uri(Site), "wp-json/uapm/v1/ad/" + ProjectSlug);

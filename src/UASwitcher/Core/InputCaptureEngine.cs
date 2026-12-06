@@ -13,7 +13,8 @@ public sealed class InputCaptureEngine : IDisposable
     private readonly object _stateLock = new();
     private UndoEntry? _undo;
     private nint _lastForeground, _lastFocus;
-    private DateTime _lastInputUtc = DateTime.UtcNow;\n    private DateTime _lastCloudRequestUtc = DateTime.MinValue;
+    private DateTime _lastInputUtc = DateTime.UtcNow;
+    private DateTime _lastCloudRequestUtc = DateTime.MinValue;
     private long _inputSequence;
     private bool _paused, _isPro;
     public bool Paused { get => _paused; set { _paused = value; if (value) { _buffer.Clear(); _undo = null; } } }

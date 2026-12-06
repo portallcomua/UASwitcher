@@ -3,18 +3,32 @@ public enum UiLanguage { Ukrainian, English }
 public static class Localization
 {
     public static UiLanguage Current { get; set; } = UiLanguage.Ukrainian;
-    public static string Get(string key) => (Current, key) switch
+    private static readonly IReadOnlyDictionary<string,(string Uk,string En)> Text = new Dictionary<string,(string,string)>
     {
-        (UiLanguage.Ukrainian, "settings") => "Налаштування",
-        (UiLanguage.Ukrainian, "pause") => "Пауза",
-        (UiLanguage.Ukrainian, "resume") => "Продовжити",
-        (UiLanguage.Ukrainian, "language") => "Мова програми",
-        (UiLanguage.Ukrainian, "exit") => "Вихід",
-        (UiLanguage.English, "settings") => "Settings",
-        (UiLanguage.English, "pause") => "Pause",
-        (UiLanguage.English, "resume") => "Resume",
-        (UiLanguage.English, "language") => "Application language",
-        (UiLanguage.English, "exit") => "Exit",
-        _ => key
+        ["settings"]=("Налаштування","Settings"),["pause"]=("Пауза","Pause"),["resume"]=("Продовжити","Resume"),
+        ["language"]=("Мова програми","Application language"),["exit"]=("Вихід","Exit"),
+        ["main"]=("Основне","General"),["ai"]=("AI / Режими","AI / Modes"),["rules"]=("Правила","Rules"),
+        ["pro_ads"]=("PRO та реклама","PRO & Advertising"),["stats"]=("Статистика","Statistics"),
+        ["startup"]=("Автозапуск","Start with Windows"),["compatibility"]=("Сумісність і затримки","Compatibility and delays"),
+        ["hotkeys"]=("Гарячі клавіші","Hotkeys"),["auto_replace"]=("Автоматична заміна","Automatic correction"),
+        ["local_engine"]=("Локальний рушій і словники","Local engine and dictionaries"),
+        ["brain"]=("Personal Brain (SQLite)","Personal Brain (SQLite)"),
+        ["cloud_pro"]=("Хмарний AI доступний у PRO за власним API-ключем","Cloud AI is available in PRO with your own API key"),
+        ["key_privacy"]=("Ключ зберігається локально та не передається UAServer","The key is stored locally and is not shared with UAServer"),
+        ["app_exclusions"]=("Винятки програм","Application exclusions"),["personal_rules"]=("Особисті правила та заблоковані заміни","Personal rules and blocked corrections"),
+        ["ru_guard"]=("RU Guard","RU Guard"),["brain_io"]=("Імпорт / експорт бібліотеки","Import / export library"),
+        ["local_stats"]=("Локальна статистика","Local statistics"),["phrase_tests"]=("Перевірка прикладів і тестування фраз","Examples and phrase testing"),
+        ["local_log"]=("Журнал зберігається на цьому комп’ютері","The journal stays on this computer"),
+        ["pro_title"]=("UASwitcher PRO","UASwitcher PRO"),["purchase_email"]=("Email покупки","Purchase email"),
+        ["gemini_key"]=("Gemini API key (лише PRO)","Gemini API key (PRO only)"),
+        ["enable_cloud"]=("Увімкнути хмарне AI-виправлення (PRO)","Enable cloud AI correction (PRO)"),
+        ["save"]=("Зберегти","Save"),["check_pro"]=("Перевірити PRO","Check PRO"),
+        ["pro_not_checked"]=("Статус PRO не перевірено","PRO status not checked"),
+        ["buy_pro"]=("Придбати UASwitcher PRO","Buy UASwitcher PRO"),
+        ["ad_title"]=("Реклама від UA Project Manager","Advertising from UA Project Manager"),
+        ["no_ads"]=("Наразі рекламних пропозицій немає.","No advertising campaigns are available right now."),
+        ["key_note"]=("Без власного проксі. API-ключ надсилається напряму Google і зберігається в Windows DPAPI.","No proxy server. The API key is sent directly to Google and stored using Windows DPAPI."),
+        ["ready"]=("Статус: готовий","Status: ready"),["paused"]=("Статус: пауза","Status: paused")
     };
+    public static string Get(string key) => Text.TryGetValue(key,out var pair) ? (Current==UiLanguage.Ukrainian?pair.Uk:pair.En) : key;
 }

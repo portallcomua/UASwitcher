@@ -1,21 +1,25 @@
 # UASwitcher 2.0
 
-Native Windows 10/11 keyboard-layout assistant. The 2.0 rewrite is being built in C#/.NET 8; the legacy AutoHotkey implementation is retained only as a reference for mappings and dictionary material.
+Native Windows 10/11 keyboard-layout assistant built with C#/.NET 8.
 
 ## Editions
-- **Free:** local deterministic correction, bundled word lists, SQLite Personal Brain, RU Guard, privacy exclusions, immediate undo, Brain JSON import/export, bilingual tray/settings UI, GitHub release checks and Project Manager advertising.
-- **PRO:** everything in Free plus Gemini Flash / Flash-Lite BYOK, using the purchaser's own API key. No developer proxy and no embedded developer API key. Cloud processing requires explicit consent and is disabled in private/excluded fields.
+- **Free:** offline keyboard-layout mapper, local dictionaries, SQLite Personal Brain, RU Guard, private-field protection, undo, Ukrainian/English interface, tray controls, and GitHub update checks.
+- **PRO:** everything in Free plus optional Gemini AI correction using the user's own Google AI API key (BYOK). There is no developer proxy and no embedded developer API key. Google API usage is billed separately by Google. Cloud requests are sent only when PRO is active, the user enables AI, explicitly accepts cloud processing, and the focused field is not private/excluded.
+
+## AI behavior and privacy
+- Local deterministic correction always runs first. Gemini is called only when the local engine cannot make a confident decision.
+- Requests include only the uncertain token and up to 100 preceding characters as context; no full document, clipboard, or typed history is uploaded.
+- A cloud response is applied only if the same foreground window/focused control is still active and no further key has been typed while the request was pending.
+- AI cannot translate, paraphrase, rewrite style, or change meaning. Uncertain answers are ignored; AI never overrides the deterministic Russian-language guard.
+- API keys are protected with Windows DPAPI for the current Windows user.
+- Cloud failures/timeouts never block typing; local correction remains available offline.
 
 ## Build
-Requires Windows and .NET 8 SDK:
+Requires Windows, .NET 8 SDK, and Inno Setup 6 for the installer:
 ```powershell
 dotnet restore src/UASwitcher/UASwitcher.csproj
-dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet test tests/UASwitcher.Tests/UASwitcher.Tests.csproj -c Release
+dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
 ```
 
-## Current implementation status
-Implemented in the native project: Windows tray shell, left-click settings / right-click menu, Ukrainian and English menu/settings strings, SQLite Personal Brain schema and rule feedback, Win32 low-level keyboard and mouse hooks, physical-key/layout decoding, UK/EN punctuation mapping, deterministic dictionary correction, RU Guard, password/private-app checks, Unicode replacement, immediate Break/Ctrl+Z/Backspace undo, GitHub release-page checking, Gemini structured-output client with DPAPI key storage, and UA Project Manager Pay Box/ad clients.
-
-Still required before a public release: full-size licensed dictionaries (the bundled legacy word lists are only a bootstrap set), full asynchronous AI span-tracking integration, manual selected-text correction hotkeys, local ONNX model, community dictionary sync/signature validation, complete settings controls, installer, and end-to-end testing on real editors. The latest source has not yet passed a fresh Windows CI build after the recent engine changes; do not treat the current main branch as a finished installer.
-
-See docs/IMPLEMENTATION-PLAN-2.0.md and docs/DICTIONARY-SOURCES.md for the architecture and data licensing decisions.
+GitHub Actions builds and tests the portable x64 package and Windows installer. WebView2 Runtime is used only for the optional Project Manager advertising panel.

@@ -4,7 +4,7 @@ namespace UASwitcher.Core;
 public sealed class GeminiClient
 {
     private readonly HttpClient _http = new();
-    public async Task<string?> CorrectAsync(string apiKey, string activeLayout, string previousWords, string buffer, TimeSpan timeout, CancellationToken ct = default)
+    public async Task<string?> CorrectAsync(string apiKey, string activeLayout, string previousWords, string buffer, TimeSpan timeout, string modelId = "gemini-3.8-flash", CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(apiKey)) throw new InvalidOperationException("Gemini API key is not configured.");
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -16,7 +16,8 @@ public sealed class GeminiClient
             generationConfig = new { temperature = 0, responseMimeType = "application/json" },
             contents = new[] { new { role = "user", parts = new[] { new { text = JsonSerializer.Serialize(new { active_layout = activeLayout, prev_words = previousWords, buffer }) } } } }
         };
-        var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+        var safeModel = string.IsNullOrWhiteSpace(modelId) ? "gemini-3.8-flash" : modelId.Trim();
+        var url = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(safeModel) + ":generateContent";
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
         request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
         request.Content = JsonContent.Create(body);

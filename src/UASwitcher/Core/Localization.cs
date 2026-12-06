@@ -37,7 +37,8 @@ public static class Localization
         ["price_prefix"]=("Ціна: ","Price: "),["pro_check_failed"]=("Не вдалося перевірити: ","Could not verify: "),
         ["release_missing"]=("Реліз GitHub не знайдено","GitHub release not found"),["update_failed"]=("Не вдалося перевірити оновлення: ","Update check failed: "),
         ["updates"]=("Перевірити оновлення","Check for updates"),["update_found"]=("Доступна нова версія","A new version is available"),
-        ["up_to_date"]=("Встановлено останню версію","You have the latest version"),\n        ["manual_ai_hotkey"]=("Ручне AI-виправлення виділеного тексту: Ctrl+Shift+J (лише PRO, за вашою командою)","Manual AI correction for selected text: Ctrl+Shift+J (PRO only, on demand)")
+        ["up_to_date"]=("Встановлено останню версію","You have the latest version"),
+        ["manual_ai_hotkey"]=("Ручне AI-виправлення виділеного тексту: Ctrl+Shift+J (лише PRO, за вашою командою)","Manual AI correction for selected text: Ctrl+Shift+J (PRO only, on demand)")
     };
     public static string Get(string key) => Text.TryGetValue(key,out var pair) ? (Current==UiLanguage.Ukrainian?pair.Uk:pair.En) : key;
 }

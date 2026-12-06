@@ -1,0 +1,24 @@
+name: Inspect Ukrainian dictionary archive
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'tools/inspect-uk-dictionary.trigger' ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download dictionary archive
+        run: |
+          curl -fL --retry 3 "https://github.com/slavkaa/ukraine_dictionary/raw/refs/heads/master/Full_pack_v.10.zip" -o dictionary.zip
+      - name: Inspect archive structure
+        run: |
+          unzip -l dictionary.zip > dictionary-archive-list.txt
+          du -h dictionary.zip >> dictionary-archive-list.txt
+          tail -n +1 dictionary-archive-list.txt | head -n 250
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ukrainian-dictionary-archive-inspection
+          path: dictionary-archive-list.txt

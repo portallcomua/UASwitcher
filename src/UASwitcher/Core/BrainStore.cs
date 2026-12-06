@@ -4,6 +4,7 @@ namespace UASwitcher.Core;
 public sealed class BrainStore : IDisposable
 {
     private readonly SqliteConnection _db;
+    private readonly object _dbLock=new();
     private readonly ConcurrentDictionary<string,BrainRule> _cache=new(StringComparer.Ordinal);
     public BrainStore(string path)
     {
@@ -32,6 +33,8 @@ public sealed class BrainStore : IDisposable
         =>_cache.TryGetValue(Key(raw,sourceLayout,targetLayout),out var rule)?rule:null;
     public void Upsert(BrainRule rule)
     {
+        lock(_dbLock)
+        {
         var key=Key(rule.RawToken,rule.SourceLayout,rule.TargetLayout);
         _cache.TryGetValue(key,out var existing);
         if(existing?.LockedByUser==true)return;
@@ -52,17 +55,23 @@ public sealed class BrainStore : IDisposable
         cmd.Parameters.AddWithValue("$origin",rule.Source);cmd.Parameters.AddWithValue("$locked",rule.LockedByUser?1:0);
         cmd.ExecuteNonQuery();
         _cache[key]=stored;
+        }
     }
     public void RegisterHit(string raw,string sourceLayout,string targetLayout)
     {
+        lock(_dbLock)
+        {
         using var cmd=_db.CreateCommand();
         cmd.CommandText="UPDATE brain_rules SET hits_count=hits_count+1,updated_utc=CURRENT_TIMESTAMP WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target AND locked_by_user=0";
         cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
         var key=Key(raw,sourceLayout,targetLayout);
         if(_cache.TryGetValue(key,out var rule)&&!rule.LockedByUser)_cache[key]=rule with{HitsCount=rule.HitsCount+1};
+        }
     }
     public int RegisterUndo(string raw,string sourceLayout,string targetLayout)
     {
+        lock(_dbLock)
+        {
         using var tx=_db.BeginTransaction();
         using(var cmd=_db.CreateCommand())
         {
@@ -94,16 +103,20 @@ public sealed class BrainStore : IDisposable
         tx.Commit();
         if(count>=2)_cache[Key(raw,sourceLayout,targetLayout)]=new BrainRule(raw,sourceLayout,targetLayout,raw,"KEEP",0,"USER_MANUAL",true);
         return count;
+        }
     }
     public IReadOnlyList<BrainRule> LoadHotRules(int limit=10000)
     {
+        lock(_dbLock)
+        {
         using var cmd=_db.CreateCommand();
         cmd.CommandText="SELECT raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user FROM brain_rules ORDER BY hits_count DESC LIMIT $limit";
         cmd.Parameters.AddWithValue("$limit",Math.Clamp(limit,1,100000));
         using var reader=cmd.ExecuteReader();var rules=new List<BrainRule>();
         while(reader.Read())rules.Add(new BrainRule(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetInt32(5),reader.GetString(6),reader.GetBoolean(7)));
         return rules;
+        }
     }
-    public void Dispose()=>_db.Dispose();
+    public void Dispose(){lock(_dbLock)_db.Dispose();}
 }
 public sealed record BrainRule(string RawToken,string SourceLayout,string TargetLayout,string CorrectedText,string Verdict,int HitsCount,string Source,bool LockedByUser);

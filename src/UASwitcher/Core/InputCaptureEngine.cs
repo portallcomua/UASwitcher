@@ -3,6 +3,7 @@ namespace UASwitcher.Core;
 public sealed class InputCaptureEngine : IDisposable
 {
     private readonly KeyboardHook _hook=new();
+    private readonly MouseHook _mouse=new();
     private readonly InputBuffer _buffer=new();
     private readonly CorrectionEngine _engine;
     private readonly BrainStore _brain;
@@ -13,9 +14,10 @@ public sealed class InputCaptureEngine : IDisposable
     public event Action<string>? AlertRequested;
     public InputCaptureEngine(CorrectionEngine engine,BrainStore brain)
     {
-        _engine=engine;_brain=brain;_hook.KeyPressed+=OnKeyPressed;
+        _engine=engine;_brain=brain;_hook.KeyPressed+=OnKeyPressed;_mouse.Clicked+=OnMouseClicked;
     }
-    public void Start()=>_hook.Start();
+    public void Start(){_hook.Start();_mouse.Start();}
+    private void OnMouseClicked(object? sender,EventArgs e){_buffer.Clear();_undo=null;}
     private void OnKeyPressed(object? sender,KeyStroke key)
     {
         if(Paused)return;
@@ -71,6 +73,6 @@ public sealed class InputCaptureEngine : IDisposable
         }
     }
     private static bool IsWordChar(char c)=>char.IsLetterOrDigit(c)||c=='\''||c=='’'||c=='-';
-    public void Dispose(){_hook.KeyPressed-=OnKeyPressed;_hook.Dispose();}
+    public void Dispose(){_hook.KeyPressed-=OnKeyPressed;_mouse.Clicked-=OnMouseClicked;_mouse.Dispose();_hook.Dispose();}
     private sealed record UndoEntry(nint Foreground,nint Focus,string Original,string Corrected,int SuffixLength,int SourceLayoutId,string SourceLayout,string TargetLayout);
 }

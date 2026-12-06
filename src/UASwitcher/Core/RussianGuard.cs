@@ -14,7 +14,7 @@ public static class RussianGuard
         var tokens=text.Split(new[]{' ','\t','\r','\n',',','.','!','?',';',':'},StringSplitOptions.RemoveEmptyEntries);
         if(tokens.Any(t=>t.Any(c=>"ёыэъЁЫЭЪ".Contains(c))))return true;
         var hits=tokens.Count(t=>StrongRussian.Contains(t));
-        if(hits>=2)return true;
+        if(hits>=1)return true;
         if(layoutId==0x0409 && tokens.Any(t=>EnglishLayoutRussian.Contains(t)))return true;
         return false;
     }

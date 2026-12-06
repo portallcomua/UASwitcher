@@ -6,22 +6,20 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const int HotkeyId = 0x5541;
-    private const uint ModControl = 0x0002, ModShift = 0x0004;
-    private const uint VkJ = 0x4A;
+    private const uint ModControl = 0x0002, ModShift = 0x0004, VkJ = 0x4A;
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(nint hwnd, int id);
-    public event Action? HotkeyPressed;\n    public bool IsRegistered { get; private set; }
+    public event Action? HotkeyPressed;
+    public bool IsRegistered { get; private set; }
 
     public HotkeyWindow()
     {
         var cp = new CreateParams { Caption = "UASwitcher.ManualCorrection", Parent = (nint)(-3) };
         CreateHandle(cp);
-        if (!RegisterHotKey(Handle, HotkeyId, ModControl | ModShift, VkJ))
-        {
-            DestroyHandle();\n            return;
-        }
+        IsRegistered = RegisterHotKey(Handle, HotkeyId, ModControl | ModShift, VkJ);
+        if (!IsRegistered) DestroyHandle();
     }
     protected override void WndProc(ref Message m)
     {

@@ -30,7 +30,7 @@ public sealed class CloudAiService
         if (action is not ("REPLACE" or "KEEP")) return null;
         if (action == "KEEP") return new AiCorrection("KEEP", "", "");
         if (target is not ("UK" or "EN") || string.IsNullOrWhiteSpace(corrected) ||
-            corrected.Length > 256 || corrected.Any(char.IsControl)) return null;
+            corrected.Length > (manualSelection ? 512 : 256) || corrected.Any(char.IsControl)) return null;
         var expected = activeLayout == "EN" ? "UK" : "EN";
         if (target != expected || corrected.Equals(buffer, StringComparison.Ordinal)) return null;
         // Accept only a literal keyboard-layout mapping; the model may decide whether it is safe,

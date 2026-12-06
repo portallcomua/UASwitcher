@@ -28,7 +28,7 @@ public static class Localization
         ["ad_title"]=("Реклама від UA Project Manager","Advertising from UA Project Manager"),
         ["no_ads"]=("Наразі рекламних пропозицій немає.","No advertising campaigns are available right now."),
         ["key_note"]=("Без власного проксі. API-ключ надсилається напряму Google і зберігається в Windows DPAPI.","No proxy server. The API key is sent directly to Google and stored using Windows DPAPI."),
-        ["cloud_consent"]=("Погоджуюся надсилати неприхований текст до Google Gemini для обробки. Не вмикайте для приватних даних.","I agree to send non-private text to Google Gemini for processing. Do not use with private data."),
+        ["cloud_consent"]=("Погоджуюся надсилати неприхований текст до Google Gemini. На безкоштовному тарифі Google може використовувати запити для покращення своїх продуктів; не надсилайте конфіденційні дані.","I agree to send non-private text to Google Gemini. Google may use free-tier requests to improve its products; never send confidential data."),
         ["model"]=("Модель AI","AI model"),["cost_note"]=("Короткі запити зазвичай коштують частки цента; ціна залежить від моделі й тарифу Google.","Short requests typically cost fractions of a cent; pricing depends on the Google model and plan."),
         ["ready"]=("Статус: готовий","Status: ready"),["paused"]=("Статус: пауза","Status: paused"),
         ["updates"]=("Перевірити оновлення","Check for updates"),["update_found"]=("Доступна нова версія","A new version is available"),

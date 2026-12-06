@@ -28,7 +28,7 @@ public sealed class ProSettingsPage : TabPage
         _email.Location=new Point(20,78);_email.Text=_settings.PurchaserEmail;
         var keyLabel=new Label{Text="Gemini API key (лише PRO)",AutoSize=true,Location=new Point(405,55)};
         _apiKey.Location=new Point(405,78);_apiKey.Text=_settings.GetGeminiApiKey();
-        _cloud.Location=new Point(20,118);_cloud.Checked=_settings.CloudAiEnabled;
+        _cloud.Location=new Point(20,118);_cloud.Checked=_settings.CloudAiEnabled;_apiKey.Enabled=false;_cloud.Enabled=false;
         var save=new Button{Text="Зберегти",Location=new Point(20,153),Width=110,Height=32};
         var check=new Button{Text="Перевірити PRO",Location=new Point(140,153),Width=140,Height=32};
         _status.Location=new Point(300,161);
@@ -45,7 +45,7 @@ public sealed class ProSettingsPage : TabPage
         layout.Controls.Add(card,0,0);layout.Controls.Add(adCard,0,1);
         layout.Controls.Add(new Label{Text="Без власного проксі. API-ключ надсилається напряму Google і зберігається локально в захищеному вигляді.",AutoSize=true,ForeColor=Color.DimGray},0,2);
         Controls.Add(layout);
-        Load+=async(_,_)=>await LoadRemoteContentAsync();
+        Load+=async(_,_)=>{await LoadRemoteContentAsync();if(!string.IsNullOrWhiteSpace(_email.Text))await CheckProAsync();};
     }
     private void SaveSettings()
     {

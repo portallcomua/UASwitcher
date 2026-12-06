@@ -7,8 +7,8 @@ public sealed class ProSettingsPage : TabPage
     private readonly AppPaths _paths;
     private readonly UserSettings _settings;
     private readonly ProjectManagerClient _manager=new();
-    private readonly TextBox _email=new(){Width=360,PlaceholderText="email"};
-    private readonly TextBox _apiKey=new(){Width=360,UseSystemPasswordChar=true,PlaceholderText="Gemini API key"};
+    private readonly TextBox _email=new(){Width=360,PlaceholderText=Localization.Get("email_placeholder")};
+    private readonly TextBox _apiKey=new(){Width=360,UseSystemPasswordChar=true,PlaceholderText=Localization.Get("api_key_placeholder")};
     private readonly CheckBox _cloud=new(){Text=Localization.Get("enable_cloud"),AutoSize=true};
     private readonly CheckBox _consent=new(){Text=Localization.Get("cloud_consent"),AutoSize=false,Width=360,Height=42};
     private readonly ComboBox _model=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=230};
@@ -35,7 +35,7 @@ public sealed class ProSettingsPage : TabPage
         var modelLabel=new Label{Text=Localization.Get("model"),AutoSize=true,Location=new Point(405,118)};
         _model.Location=new Point(405,140);_model.Items.AddRange(new object[]{"Gemini 3.8 Flash","Gemini 3.1 Flash-Lite"});_model.SelectedIndex=_settings.GeminiModelId=="gemini-3.1-flash-lite"?1:0;_model.Enabled=false;
         var costNote=new Label{Text=Localization.Get("cost_note"),AutoSize=true,Location=new Point(405,168),MaximumSize=new Size(360,34),ForeColor=Color.DimGray};
-        var pricingLink=new LinkLabel{Text="Google API pricing",AutoSize=true,Location=new Point(405,205)};pricingLink.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing"){UseShellExecute=true});
+        var pricingLink=new LinkLabel{Text=Localization.Get("pricing_link"),AutoSize=true,Location=new Point(405,205)};pricingLink.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing"){UseShellExecute=true});
         var save=new RoundedButton{Text=Localization.Get("save"),Location=new Point(20,190),Width=110,Height=32};
         var check=new RoundedButton{Text=Localization.Get("check_pro"),Location=new Point(140,190),Width=140,Height=32};
         _status.Location=new Point(300,198);

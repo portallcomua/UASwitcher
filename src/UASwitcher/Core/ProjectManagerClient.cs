@@ -18,7 +18,7 @@ public sealed class ProjectManagerClient
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var root = json.RootElement;
         return new ProStatus(root.TryGetProperty("premium", out var premium) && premium.GetBoolean(),
-            root.TryGetProperty("status", out var status) ? status.GetString() ?? "unknown" : "unknown",
+            root.TryGetProperty("state", out var state) ? state.GetString() ?? "unknown" : "unknown",
             root.TryGetProperty("lifetime", out var lifetime) && lifetime.GetBoolean(),
             root.TryGetProperty("expires", out var expires) && expires.TryGetInt64(out var ts) ? ts : 0);
     }

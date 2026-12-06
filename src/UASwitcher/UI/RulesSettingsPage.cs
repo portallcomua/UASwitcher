@@ -9,7 +9,7 @@ public sealed class RulesSettingsPage : TabPage
         _brain=brain;BackColor=Color.FromArgb(246,248,251);Padding=new Padding(24);
         var title=new Label{Text=Localization.Get("brain_io"),AutoSize=true,Font=new Font("Segoe UI Semibold",14),Location=new Point(24,24)};
         var description=new Label{Text=Localization.Current==UiLanguage.Ukrainian?"Експорт та імпорт особистих правил з brain.db у JSON.":"Export and import personal rules from brain.db as JSON.",AutoSize=true,Location=new Point(24,58)};
-        var export=new Button{Text=Localization.Current==UiLanguage.Ukrainian?"Експортувати бібліотеку":"Export library",Width=170,Height=38,Location=new Point(24,105)};
+        var export=new RoundedButton{Text=Localization.Current==UiLanguage.Ukrainian?"Експортувати бібліотеку":"Export library",Width=170,Height=38,Location=new Point(24,105)};
         var import=new Button{Text=Localization.Current==UiLanguage.Ukrainian?"Імпортувати бібліотеку":"Import library",Width=170,Height=38,Location=new Point(210,105)};
         _status.Location=new Point(24,160);
         export.Click+=(_,_)=>Export();

@@ -58,7 +58,7 @@ public sealed class InputCaptureEngine : IDisposable
         if (vk is 0x25 or 0x26 or 0x27 or 0x28 or 0x23 or 0x24 or 0x2e or 0x09 or 0x1b) { _buffer.Clear(); return; }
         if ((ctrl && (vk is 0x41 or 0x43 or 0x56 or 0x58 or 0x5A)) || (ctrl && Win32Input.IsShiftDown() && vk == 0x4A)) { _buffer.Clear(); return; }
         if (key.Character is not char ch || char.IsControl(ch)) return;
-        if (char.IsWhiteSpace(ch)) { ProcessBuffer(foreground, focus, key.LayoutId, sequence); _buffer.Clear(); return; }
+        if (char.IsWhiteSpace(ch) || (!IsWordChar(ch) && (char.IsPunctuation(ch) || char.IsSymbol(ch)))) { ProcessBuffer(foreground, focus, key.LayoutId, sequence); _buffer.Clear(); return; }
         _buffer.Add(key);
         if (_buffer.Text.Length > 256) _buffer.Clear();
     }
@@ -75,7 +75,7 @@ public sealed class InputCaptureEngine : IDisposable
         var result = _engine.Evaluate(word, layoutId);
         if (result.Action == "REPLACE")
         {
-            ApplyReplacement(foreground, focus, word, result.Text, suffixLength, layoutId, result.TargetLayout, result.Source);
+            ApplyReplacement(foreground, focus, word, result.Text, suffixLength, layoutId, result.TargetLayout, result.Source, result.Source == "USER_QUICK_REPLACE" ? layoutId : null);
         }
         else if (result.Action == "BLOCK_RU")
         {

@@ -18,7 +18,7 @@ internal static class Win32Input
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint LoadKeyboardLayout(string klid,uint flags);
     [DllImport("user32.dll")] private static extern bool PostMessage(nint hwnd,uint msg,nint wParam,nint lParam);
     [DllImport("user32.dll",SetLastError=true)] private static extern uint SendInput(uint count,Input[] inputs,int size);
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);\n    [DllImport("user32.dll")] private static extern nint GetKeyboardLayout(uint thread);
     internal static nint ForegroundWindow()=>GetForegroundWindow();
     internal static nint FocusedWindow(nint foreground)
     {
@@ -26,7 +26,7 @@ internal static class Win32Input
         var info=new GuiThreadInfo{Size=Marshal.SizeOf<GuiThreadInfo>()};
         return GetGUIThreadInfo(thread,ref info)&&info.Focus!=0?info.Focus:foreground;
     }
-    internal static bool IsControlDown()=>GetAsyncKeyState(0x11)<0;
+    internal static bool IsControlDown()=>GetAsyncKeyState(0x11)<0;\n    internal static int CurrentLayoutId(nint hwnd){var thread=GetWindowThreadProcessId(hwnd,out _);return unchecked((int)(long)GetKeyboardLayout(thread))&0xffff;}
     internal static bool SwitchLayout(nint focus,int layoutId)
     {
         var klid=layoutId switch{0x0422=>"00000422",0x0409=>"00000409",_=>""};

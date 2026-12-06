@@ -68,8 +68,11 @@ public sealed class ProSettingsPage : TabPage
     private void SaveSettings()
     {
         _settings.PurchaserEmail = _email.Text.Trim();
-        _settings.CloudAiEnabled = _cloud.Checked && _consent.Checked;
-        _settings.CloudDataConsent = _consent.Checked;
+        if (_cloud.Enabled && _consent.Enabled)
+        {
+            _settings.CloudAiEnabled = _cloud.Checked && _consent.Checked;
+            _settings.CloudDataConsent = _consent.Checked;
+        }
         _settings.GeminiModelId = _model.SelectedIndex == 1 ? "gemini-3.5-flash-lite" : "gemini-3.8-flash";
         _settings.SetGeminiApiKey(_apiKey.Text);
         _settings.Save(_paths.SettingsFile);

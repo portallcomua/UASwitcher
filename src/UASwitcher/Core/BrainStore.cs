@@ -126,6 +126,37 @@ public sealed class BrainStore : IDisposable
             return count;
         }
     }
+    public IReadOnlyList<BrainFeedback> LoadFeedback()
+    {
+        lock(_dbLock)
+        {
+            using var cmd=_db.CreateCommand();
+            cmd.CommandText="SELECT raw_token,source_layout,target_layout,undo_count FROM brain_feedback";
+            using var reader=cmd.ExecuteReader();var list=new List<BrainFeedback>();
+            while(reader.Read())list.Add(new BrainFeedback(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetInt32(3)));
+            return list;
+        }
+    }
+    public void ImportFeedback(IEnumerable<BrainFeedback> feedback)
+    {
+        lock(_dbLock)
+        {
+            using var tx=_db.BeginTransaction();
+            foreach(var item in feedback)
+            {
+                if(string.IsNullOrWhiteSpace(item.RawToken)||item.UndoCount<1)continue;
+                using var cmd=_db.CreateCommand();cmd.Transaction=tx;
+                cmd.CommandText="""
+                    INSERT INTO brain_feedback(raw_token,source_layout,target_layout,undo_count)
+                    VALUES($raw,$source,$target,$count)
+                    ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET undo_count=MAX(brain_feedback.undo_count,excluded.undo_count);
+                    """;
+                cmd.Parameters.AddWithValue("$raw",item.RawToken);cmd.Parameters.AddWithValue("$source",item.SourceLayout);
+                cmd.Parameters.AddWithValue("$target",item.TargetLayout);cmd.Parameters.AddWithValue("$count",item.UndoCount);cmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+        }
+    }
     public IReadOnlyList<BrainRule> LoadHotRules(int limit=10000)
     {
         lock(_dbLock)
@@ -141,3 +172,4 @@ public sealed class BrainStore : IDisposable
     public void Dispose(){lock(_dbLock)_db.Dispose();}
 }
 public sealed record BrainRule(string RawToken,string SourceLayout,string TargetLayout,string CorrectedText,string Verdict,int HitsCount,string Source,bool LockedByUser);
+public sealed record BrainFeedback(string RawToken,string SourceLayout,string TargetLayout,int UndoCount);

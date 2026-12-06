@@ -31,6 +31,7 @@ public static class AppSettingsTransfer
     {
         source=source.Trim();replacement=replacement.Trim();
         if(source.Length is <1 or >100||replacement.Length is <1 or >256)throw new ArgumentException("Перевірте довжину фрази та заміни.");
+        if(source.Any(ch=>!(char.IsLetter(ch)||ch=='-'||ch=='\\''||ch=='’')))throw new ArgumentException("Скорочення має бути одним словом: літери, дефіс або апостроф.");
         if(source.Equals(replacement,StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Фраза та заміна не повинні бути однаковими.");
         brain.Upsert(new BrainRule(source,"UK","EN",replacement,"REPLACE",0,"USER_QUICK_REPLACE",false));
         brain.Upsert(new BrainRule(source,"EN","UK",replacement,"REPLACE",0,"USER_QUICK_REPLACE",false));

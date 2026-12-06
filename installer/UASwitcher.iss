@@ -30,6 +30,7 @@ DisableProgramGroupPage=yes
 CloseApplications=force
 RestartApplications=no
 [Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional options:"; Flags: unchecked
 Name: "startup"; Description: "Start UASwitcher when I sign in to Windows"; GroupDescription: "Additional options:"; Flags: unchecked
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -64,5 +64,5 @@ public sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex) { MessageBox.Show("Update check failed: " + ex.Message, "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
-    protected override void ExitThreadCore(){_capture.Dispose();_tray.Visible=false;_tray.Dispose();_brain.Dispose();base.ExitThreadCore();}
+    protected override void ExitThreadCore(){_capture.Dispose();_tray.Visible=false;_tray.Dispose();base.ExitThreadCore();}
 }

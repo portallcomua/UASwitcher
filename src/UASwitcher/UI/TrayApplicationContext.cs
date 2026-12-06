@@ -69,7 +69,13 @@ public sealed class TrayApplicationContext : ApplicationContext
         settings.Language = language == UiLanguage.English ? "en" : "uk";
         settings.Save(_paths.SettingsFile); RebuildMenu();
     }
-    private void OpenSettings() { using var form = new SettingsForm(_paths, _brain, _paused); form.ShowDialog(); }
+    private void OpenSettings()
+    {
+        using var form = new SettingsForm(_paths, _brain, _paused);
+        form.ShowDialog();
+        var settings = UserSettings.Load(_paths.SettingsFile);
+        _ = VerifyProAsync(settings.PurchaserEmail);
+    }
     private async Task CheckUpdatesAsync()
     {
         try

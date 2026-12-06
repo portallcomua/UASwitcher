@@ -7,7 +7,7 @@ public sealed class CloudAiService
 
     public async Task<AiCorrection?> CorrectAsync(
         UserSettings settings, bool isPro, string activeLayout,
-        string previousWords, string buffer, CancellationToken ct = default)
+        string previousWords, string buffer, bool manualSelection = false, CancellationToken ct = default)
     {
         if (!isPro) throw new InvalidOperationException("Cloud AI is a PRO feature.");
         if (!settings.CloudAiEnabled || !settings.CloudDataConsent)
@@ -19,7 +19,7 @@ public sealed class CloudAiService
             throw new InvalidOperationException("Add your Gemini API key in PRO settings.");
 
         var raw = await _client.CorrectAsync(key, activeLayout, previousWords, buffer,
-            TimeSpan.FromMilliseconds(2500), settings.GeminiModelId, false, ct);
+            TimeSpan.FromMilliseconds(manualSelection ? 3500 : 2500), settings.GeminiModelId, manualSelection, ct);
         if (string.IsNullOrWhiteSpace(raw)) return null;
 
         using var json = JsonDocument.Parse(raw);

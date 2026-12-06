@@ -37,7 +37,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(language);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Localization.Get("updates"),null,async(_,_)=>await CheckUpdatesAsync());
-        menu.Items.Add(_paused?Localization.Get("resume"):Localization.Get("pause"),null,(_,_)=>{_paused=!_paused;_tray.Text=_paused?"UASwitcher 2.0 — paused":"UASwitcher 2.0";RebuildMenu();});
+        menu.Items.Add(_paused?Localization.Get("resume"):Localization.Get("pause"),null,(_,_)=>{_paused=!_paused;_capture.Paused=_paused;_tray.Text=_paused?"UASwitcher 2.0 — paused":"UASwitcher 2.0";RebuildMenu();});
         menu.Items.Add(Localization.Get("exit"),null,(_,_)=>ExitThread());
         _tray.ContextMenuStrip=menu;
     }
@@ -64,5 +64,5 @@ public sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex) { MessageBox.Show("Update check failed: " + ex.Message, "UASwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
-    protected override void ExitThreadCore(){_tray.Visible=false;_tray.Dispose();_brain.Dispose();base.ExitThreadCore();}
+    protected override void ExitThreadCore(){_capture.Dispose();_tray.Visible=false;_tray.Dispose();_brain.Dispose();base.ExitThreadCore();}
 }

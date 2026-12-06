@@ -1,0 +1,25 @@
+name: UASwitcher Windows build
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'src/**', '.github/workflows/windows-build.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore src/UASwitcher/UASwitcher.csproj
+      - name: Publish portable x64
+        run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UASwitcher-2.0.0-win-x64-portable
+          path: artifacts/portable/
+          if-no-files-found: error

@@ -108,17 +108,21 @@ public sealed class InputCaptureEngine : IDisposable
             if (layout == "") return;
             var result = await _cloudAi.CorrectAsync(settings, _isPro, layout, previousWords, word, manualSelection: false, ct: cts.Token);
             if (result is null) return;
-            if (Paused || sequence != Interlocked.Read(ref _inputSequence)) return;
             if (result.Action == "KEEP")
             {
-                var source = layout;
                 var target = layout == "EN" ? "UK" : "EN";
-                _brain.Upsert(new BrainRule(word, source, target, word, "KEEP", 1, "GEMINI_AI", false));
+                _brain.Upsert(new BrainRule(word, layout, target, word, "KEEP", 1, "GEMINI_AI", false));
                 return;
             }
             if (result.Action != "REPLACE") return;
-            if (Win32Input.ForegroundWindow() != foreground || Win32Input.FocusedWindow(foreground) != focus) return;
-            if (PrivacyGuard.IsPrivateOrExcluded()) return;
+            // Keep validated learning even when a newer keystroke/focus change makes replacement unsafe.
+            if (Paused || sequence != Interlocked.Read(ref _inputSequence) ||
+                Win32Input.ForegroundWindow() != foreground || Win32Input.FocusedWindow(foreground) != focus ||
+                PrivacyGuard.IsPrivateOrExcluded())
+            {
+                _brain.Upsert(new BrainRule(word, layout, result.TargetLayout, result.CorrectedText, "REPLACE", 1, "GEMINI_AI", false));
+                return;
+            }
             var targetId = result.TargetLayout == "UK" ? 0x0422 : 0x0409;
             ApplyReplacement(foreground, focus, word, result.CorrectedText, suffixLength,
                 layoutId, result.TargetLayout, "GEMINI_AI", targetId);

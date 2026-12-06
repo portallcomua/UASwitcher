@@ -3,7 +3,7 @@ public static class RussianGuard
 {
     private static readonly HashSet<string> StrongRussian = new(StringComparer.OrdinalIgnoreCase)
     {
-        "привет","человек","хорошо","почему","спасибо","здравствуйте","пожалуйста","сейчас","конечно","работать","говорить","россия","русский","российский"
+        "привет","человек","хорошо","почему","спасибо","здравствуйте","пожалуйста","сейчас","конечно","работать","говорить","россия","русский","российский","как","дела","что","это","меня","тебя","потому","пока","где","когда","зачем","сегодня","вчера"
     };
     private static readonly HashSet<string> EnglishLayoutRussian = new(StringComparer.OrdinalIgnoreCase)
     {

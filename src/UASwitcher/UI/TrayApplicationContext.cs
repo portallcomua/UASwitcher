@@ -18,7 +18,8 @@ public sealed class TrayApplicationContext : ApplicationContext
         var dictionary = DictionaryMatcher.LoadBundled();
         _capture = new InputCaptureEngine(new CorrectionEngine(brain, dictionary), brain) { AutoCorrectionEnabled = settings.AutoCorrectionEnabled };
         Localization.Current = settings.Language == "en" ? UiLanguage.English : UiLanguage.Ukrainian;
-        var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;\n        _tray = new NotifyIcon { Icon = appIcon, Text = "UASwitcher 2.0", Visible = true };
+        var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        _tray = new NotifyIcon { Icon = appIcon, Text = "UASwitcher 2.0", Visible = true };
         _tray.MouseClick += TrayMouseClick;
         _capture.AlertRequested += message => _tray.ShowBalloonTip(4500, "UASwitcher", message, ToolTipIcon.Info);
         RebuildMenu();

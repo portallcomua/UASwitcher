@@ -20,7 +20,7 @@ jobs:
         run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
       - name: Build Windows installer
         shell: pwsh
-        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss /DAppVersion=${{ github.ref_name }} /DSourceDir=artifacts\portable /DOutputDir=artifacts\installer'
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss /DAppVersion=${{ github.ref_name }} /DSourceDir=artifacts\portable /DOutputDir=artifacts\installer'
       - name: Create portable ZIP
         shell: pwsh
         run: Compress-Archive -Path artifacts/portable/* -DestinationPath UASwitcher-${{ github.ref_name }}-win-x64-portable.zip

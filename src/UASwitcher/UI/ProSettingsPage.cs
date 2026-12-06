@@ -10,6 +10,8 @@ public sealed class ProSettingsPage : TabPage
     private readonly TextBox _email=new(){Width=360,PlaceholderText="email"};
     private readonly TextBox _apiKey=new(){Width=360,UseSystemPasswordChar=true,PlaceholderText="Gemini API key"};
     private readonly CheckBox _cloud=new(){Text=Localization.Get("enable_cloud"),AutoSize=true};
+    private readonly CheckBox _consent=new(){Text=Localization.Get("cloud_consent"),AutoSize=true};
+    private readonly ComboBox _model=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=230};
     private readonly Label _status=new(){AutoSize=true,Text=Localization.Get("pro_not_checked")};
     private readonly Label _price=new(){AutoSize=true};
     private readonly LinkLabel _checkout=new(){AutoSize=true,Text=Localization.Get("buy_pro")};
@@ -19,7 +21,7 @@ public sealed class ProSettingsPage : TabPage
         _paths=paths;_settings=UserSettings.Load(paths.SettingsFile);
         BackColor=Color.FromArgb(246,248,251);Padding=new Padding(16);
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(8)};
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,220));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,270));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
         var card=new Panel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(18)};
@@ -28,16 +30,16 @@ public sealed class ProSettingsPage : TabPage
         _email.Location=new Point(20,78);_email.Text=_settings.PurchaserEmail;
         var keyLabel=new Label{Text=Localization.Get("gemini_key"),AutoSize=true,Location=new Point(405,55)};
         _apiKey.Location=new Point(405,78);_apiKey.Text=_settings.GetGeminiApiKey();
-        _cloud.Location=new Point(20,118);_cloud.Checked=_settings.CloudAiEnabled;_apiKey.Enabled=false;_cloud.Enabled=false;
-        var save=new Button{Text=Localization.Get("save"),Location=new Point(20,153),Width=110,Height=32};
-        var check=new Button{Text=Localization.Get("check_pro"),Location=new Point(140,153),Width=140,Height=32};
-        _status.Location=new Point(300,161);
-        _price.Location=new Point(20,194);
-        _checkout.Location=new Point(405,194);
+        _cloud.Location=new Point(20,118);_cloud.Checked=_settings.CloudAiEnabled;_apiKey.Enabled=false;_cloud.Enabled=false;\n        _consent.Location=new Point(20,148);_consent.Checked=_settings.CloudDataConsent;_consent.Enabled=false;\n        var modelLabel=new Label{Text=Localization.Get("model"),AutoSize=true,Location=new Point(405,118)};\n        _model.Location=new Point(405,140);_model.Items.AddRange(new object[]{"Gemini 3.8 Flash","Gemini 3.1 Flash-Lite"});_model.SelectedIndex=_settings.GeminiModelId=="gemini-3.1-flash-lite"?1:0;_model.Enabled=false;\n        var costNote=new Label{Text=Localization.Get("cost_note"),AutoSize=true,Location=new Point(405,168),MaximumSize=new Size(360,34),ForeColor=Color.DimGray};\n        var pricingLink=new LinkLabel{Text="Google API pricing",AutoSize=true,Location=new Point(405,205)};pricingLink.LinkClicked+=(_,_)=>Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing"){UseShellExecute=true});
+        var save=new Button{Text=Localization.Get("save"),Location=new Point(20,190),Width=110,Height=32};
+        var check=new Button{Text=Localization.Get("check_pro"),Location=new Point(140,190),Width=140,Height=32};
+        _status.Location=new Point(300,198);
+        _price.Location=new Point(20,235);
+        _checkout.Location=new Point(405,235);
         save.Click+=(_,_)=>SaveSettings();
         check.Click+=async(_,_)=>await CheckProAsync();
         _checkout.LinkClicked+=(_,_)=>OpenCheckout();
-        card.Controls.AddRange(new Control[]{title,emailLabel,_email,keyLabel,_apiKey,_cloud,save,check,_status,_price,_checkout});
+        card.Controls.AddRange(new Control[]{title,emailLabel,_email,keyLabel,_apiKey,_cloud,_consent,modelLabel,_model,costNote,pricingLink,save,check,_status,_price,_checkout});
         var adCard=new Panel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(8)};
         adCard.Controls.Add(_ad);
         var adTitle=new Label{Text=Localization.Get("ad_title"),Dock=DockStyle.Top,Height=28,ForeColor=Color.DimGray};
@@ -50,7 +52,7 @@ public sealed class ProSettingsPage : TabPage
     private void SaveSettings()
     {
         _settings.PurchaserEmail=_email.Text.Trim();
-        _settings.CloudAiEnabled=_cloud.Checked;
+        _settings.CloudAiEnabled=_cloud.Checked&&_consent.Checked;\n        _settings.CloudDataConsent=_consent.Checked;\n        _settings.GeminiModelId=_model.SelectedIndex==1?"gemini-3.1-flash-lite":"gemini-3.8-flash";
         _settings.SetGeminiApiKey(_apiKey.Text);
         _settings.Save(_paths.SettingsFile);
         _status.Text="Налаштування збережено";
@@ -65,7 +67,7 @@ public sealed class ProSettingsPage : TabPage
             _checkout.Tag=service.CheckoutUrl;
             _checkout.Visible=!string.IsNullOrWhiteSpace(service.CheckoutUrl);
             var result=await _manager.CheckProAsync(_email.Text,"");
-            _apiKey.Enabled=result.IsPro;_cloud.Enabled=result.IsPro;
+            _apiKey.Enabled=result.IsPro;_cloud.Enabled=result.IsPro;_consent.Enabled=result.IsPro;_model.Enabled=result.IsPro;
             if(!result.IsPro){_cloud.Checked=false;_settings.CloudAiEnabled=false;_settings.Save(_paths.SettingsFile);}
             _status.Text=result.IsPro?"PRO активовано":"Free — активної ліцензії не знайдено";
         }

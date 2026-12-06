@@ -8,6 +8,7 @@ public sealed class BrainStore : IDisposable
     private readonly ConcurrentDictionary<string,BrainRule> _cache=new(StringComparer.Ordinal);
     public BrainStore(string path)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         _db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path}.ToString());
         _db.Open();
         using var cmd=_db.CreateCommand();
@@ -35,86 +36,106 @@ public sealed class BrainStore : IDisposable
     {
         lock(_dbLock)
         {
-        var key=Key(rule.RawToken,rule.SourceLayout,rule.TargetLayout);
-        _cache.TryGetValue(key,out var existing);
-        if(existing?.LockedByUser==true)return;
-        var hits=(existing?.HitsCount??0)+rule.HitsCount;
-        var stored=rule with{HitsCount=hits};
-        using var cmd=_db.CreateCommand();
-        cmd.CommandText="""
-            INSERT INTO brain_rules(raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user)
-            VALUES($raw,$source,$target,$fixed,$verdict,$hits,$origin,$locked)
-            ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET
-                corrected_text=excluded.corrected_text,verdict=excluded.verdict,source=excluded.source,
-                hits_count=brain_rules.hits_count+excluded.hits_count,locked_by_user=excluded.locked_by_user,updated_utc=CURRENT_TIMESTAMP
-            WHERE brain_rules.locked_by_user=0;
-            """;
-        cmd.Parameters.AddWithValue("$raw",rule.RawToken);cmd.Parameters.AddWithValue("$source",rule.SourceLayout);
-        cmd.Parameters.AddWithValue("$target",rule.TargetLayout);cmd.Parameters.AddWithValue("$fixed",rule.CorrectedText);
-        cmd.Parameters.AddWithValue("$verdict",rule.Verdict);cmd.Parameters.AddWithValue("$hits",rule.HitsCount);
-        cmd.Parameters.AddWithValue("$origin",rule.Source);cmd.Parameters.AddWithValue("$locked",rule.LockedByUser?1:0);
-        cmd.ExecuteNonQuery();
-        _cache[key]=stored;
+            var key=Key(rule.RawToken,rule.SourceLayout,rule.TargetLayout);
+            _cache.TryGetValue(key,out var existing);
+            if(existing?.LockedByUser==true && rule.Source!="USER_QUICK_REPLACE")return;
+            var hits=(existing?.HitsCount??0)+rule.HitsCount;
+            var stored=rule with{HitsCount=hits};
+            using var cmd=_db.CreateCommand();
+            cmd.CommandText="""
+                INSERT INTO brain_rules(raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user)
+                VALUES($raw,$source,$target,$fixed,$verdict,$hits,$origin,$locked)
+                ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET
+                    corrected_text=excluded.corrected_text,verdict=excluded.verdict,source=excluded.source,
+                    hits_count=brain_rules.hits_count+excluded.hits_count,locked_by_user=excluded.locked_by_user,updated_utc=CURRENT_TIMESTAMP
+                WHERE brain_rules.locked_by_user=0 OR excluded.source='USER_QUICK_REPLACE';
+                """;
+            cmd.Parameters.AddWithValue("$raw",rule.RawToken);cmd.Parameters.AddWithValue("$source",rule.SourceLayout);
+            cmd.Parameters.AddWithValue("$target",rule.TargetLayout);cmd.Parameters.AddWithValue("$fixed",rule.CorrectedText);
+            cmd.Parameters.AddWithValue("$verdict",rule.Verdict);cmd.Parameters.AddWithValue("$hits",rule.HitsCount);
+            cmd.Parameters.AddWithValue("$origin",rule.Source);cmd.Parameters.AddWithValue("$locked",rule.LockedByUser?1:0);
+            cmd.ExecuteNonQuery();
+            _cache[key]=stored;
+        }
+    }
+    public void DeleteQuickReplacement(string rawToken)
+    {
+        lock(_dbLock)
+        {
+            using var cmd=_db.CreateCommand();
+            cmd.CommandText="DELETE FROM brain_rules WHERE raw_token=$raw AND source='USER_QUICK_REPLACE'";
+            cmd.Parameters.AddWithValue("$raw",rawToken);cmd.ExecuteNonQuery();
+            foreach(var source in new[]{"UK","EN"})foreach(var target in new[]{"UK","EN"})
+                _cache.TryRemove(Key(rawToken,source,target),out _);
+        }
+    }
+    public IReadOnlyList<BrainRule> LoadQuickReplacements()
+    {
+        lock(_dbLock)
+        {
+            using var cmd=_db.CreateCommand();cmd.CommandText="SELECT raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user FROM brain_rules WHERE source='USER_QUICK_REPLACE' ORDER BY raw_token COLLATE NOCASE";
+            using var reader=cmd.ExecuteReader();var list=new List<BrainRule>();
+            while(reader.Read())list.Add(new BrainRule(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetInt32(5),reader.GetString(6),reader.GetBoolean(7)));
+            return list;
         }
     }
     public void RegisterHit(string raw,string sourceLayout,string targetLayout)
     {
         lock(_dbLock)
         {
-        using var cmd=_db.CreateCommand();
-        cmd.CommandText="UPDATE brain_rules SET hits_count=hits_count+1,updated_utc=CURRENT_TIMESTAMP WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target AND locked_by_user=0";
-        cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
-        var key=Key(raw,sourceLayout,targetLayout);
-        if(_cache.TryGetValue(key,out var rule)&&!rule.LockedByUser)_cache[key]=rule with{HitsCount=rule.HitsCount+1};
+            using var cmd=_db.CreateCommand();
+            cmd.CommandText="UPDATE brain_rules SET hits_count=hits_count+1,updated_utc=CURRENT_TIMESTAMP WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target AND locked_by_user=0";
+            cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
+            var key=Key(raw,sourceLayout,targetLayout);
+            if(_cache.TryGetValue(key,out var rule)&&!rule.LockedByUser)_cache[key]=rule with{HitsCount=rule.HitsCount+1};
         }
     }
     public int RegisterUndo(string raw,string sourceLayout,string targetLayout)
     {
         lock(_dbLock)
         {
-        using var tx=_db.BeginTransaction();
-        using(var cmd=_db.CreateCommand())
-        {
-            cmd.Transaction=tx;
-            cmd.CommandText="""
-                INSERT INTO brain_feedback(raw_token,source_layout,target_layout,undo_count) VALUES($raw,$source,$target,1)
-                ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET undo_count=undo_count+1;
-                """;
-            cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
-        }
-        int count;
-        using(var cmd=_db.CreateCommand())
-        {
-            cmd.Transaction=tx;cmd.CommandText="SELECT undo_count FROM brain_feedback WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target";
-            cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);
-            count=Convert.ToInt32(cmd.ExecuteScalar());
-        }
-        if(count>=2)
-        {
-            using var cmd=_db.CreateCommand();cmd.Transaction=tx;
-            cmd.CommandText="""
-                INSERT INTO brain_rules(raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user)
-                VALUES($raw,$source,$target,$raw,'KEEP',0,'USER_MANUAL',1)
-                ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET
-                    verdict='KEEP',locked_by_user=1,updated_utc=CURRENT_TIMESTAMP;
-                """;
-            cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
-        }
-        tx.Commit();
-        if(count>=2)_cache[Key(raw,sourceLayout,targetLayout)]=new BrainRule(raw,sourceLayout,targetLayout,raw,"KEEP",0,"USER_MANUAL",true);
-        return count;
+            using var tx=_db.BeginTransaction();
+            using(var cmd=_db.CreateCommand())
+            {
+                cmd.Transaction=tx;cmd.CommandText="""
+                    INSERT INTO brain_feedback(raw_token,source_layout,target_layout,undo_count) VALUES($raw,$source,$target,1)
+                    ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET undo_count=undo_count+1;
+                    """;
+                cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
+            }
+            int count;
+            using(var cmd=_db.CreateCommand())
+            {
+                cmd.Transaction=tx;cmd.CommandText="SELECT undo_count FROM brain_feedback WHERE raw_token=$raw AND source_layout=$source AND target_layout=$target";
+                cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);
+                count=Convert.ToInt32(cmd.ExecuteScalar());
+            }
+            if(count>=2)
+            {
+                using var cmd=_db.CreateCommand();cmd.Transaction=tx;
+                cmd.CommandText="""
+                    INSERT INTO brain_rules(raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user)
+                    VALUES($raw,$source,$target,$raw,'KEEP',0,'USER_MANUAL',1)
+                    ON CONFLICT(raw_token,source_layout,target_layout) DO UPDATE SET
+                        verdict='KEEP',locked_by_user=1,updated_utc=CURRENT_TIMESTAMP;
+                    """;
+                cmd.Parameters.AddWithValue("$raw",raw);cmd.Parameters.AddWithValue("$source",sourceLayout);cmd.Parameters.AddWithValue("$target",targetLayout);cmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+            if(count>=2)_cache[Key(raw,sourceLayout,targetLayout)]=new BrainRule(raw,sourceLayout,targetLayout,raw,"KEEP",0,"USER_MANUAL",true);
+            return count;
         }
     }
     public IReadOnlyList<BrainRule> LoadHotRules(int limit=10000)
     {
         lock(_dbLock)
         {
-        using var cmd=_db.CreateCommand();
-        cmd.CommandText="SELECT raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user FROM brain_rules ORDER BY hits_count DESC LIMIT $limit";
-        cmd.Parameters.AddWithValue("$limit",Math.Clamp(limit,1,100000));
-        using var reader=cmd.ExecuteReader();var rules=new List<BrainRule>();
-        while(reader.Read())rules.Add(new BrainRule(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetInt32(5),reader.GetString(6),reader.GetBoolean(7)));
-        return rules;
+            using var cmd=_db.CreateCommand();
+            cmd.CommandText="SELECT raw_token,source_layout,target_layout,corrected_text,verdict,hits_count,source,locked_by_user FROM brain_rules ORDER BY hits_count DESC LIMIT $limit";
+            cmd.Parameters.AddWithValue("$limit",Math.Clamp(limit,1,100000));
+            using var reader=cmd.ExecuteReader();var rules=new List<BrainRule>();
+            while(reader.Read())rules.Add(new BrainRule(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetInt32(5),reader.GetString(6),reader.GetBoolean(7)));
+            return rules;
         }
     }
     public void Dispose(){lock(_dbLock)_db.Dispose();}

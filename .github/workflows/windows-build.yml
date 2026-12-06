@@ -2,7 +2,7 @@ name: UASwitcher Windows build
 on:
   push:
     branches: [ main ]
-    paths: [ 'src/**', 'tests/**', '.github/workflows/windows-build.yml' ]
+    paths: [ 'src/**', 'tests/**', 'installer/**', '.github/workflows/windows-build.yml' ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,14 +14,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
       - name: Restore
         run: dotnet restore src/UASwitcher/UASwitcher.csproj
-      - name: Run latest core regression suite
+      - name: Run regression suite
         run: dotnet test tests/UASwitcher.Tests/UASwitcher.Tests.csproj -c Release
       - name: Publish portable x64
         run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+      - name: Build Windows installer
+        shell: pwsh
+        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss /DAppVersion=2.0.0 /DSourceDir=artifacts\portable /DOutputDir=artifacts\installer'
       - uses: actions/upload-artifact@v4
         with:
-          name: UASwitcher-2.0.0-win-x64-portable
-          path: artifacts/portable/
+          name: UASwitcher-2.0.0-win-x64
+          path: |
+            artifacts/portable/
+            artifacts/installer/UASwitcher-Setup-2.0.0.exe
           if-no-files-found: error

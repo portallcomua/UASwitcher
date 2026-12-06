@@ -5,27 +5,39 @@ public sealed class InputCaptureEngine : IDisposable
     private readonly KeyboardHook _hook=new();
     private readonly InputBuffer _buffer=new();
     private readonly CorrectionEngine _engine;
+    private readonly BrainStore _brain;
+    private UndoEntry? _undo;
     private nint _lastForeground,_lastFocus;
     private bool _paused;
-    public bool Paused { get=>_paused; set{_paused=value;if(value)_buffer.Clear();} }
+    public bool Paused { get=>_paused; set{_paused=value;if(value){_buffer.Clear();_undo=null;}} }
     public event Action<string>? AlertRequested;
-    public InputCaptureEngine(CorrectionEngine engine)
+    public InputCaptureEngine(CorrectionEngine engine,BrainStore brain)
     {
-        _engine=engine;
-        _hook.KeyPressed+=OnKeyPressed;
+        _engine=engine;_brain=brain;_hook.KeyPressed+=OnKeyPressed;
     }
     public void Start()=>_hook.Start();
     private void OnKeyPressed(object? sender,KeyStroke key)
     {
         if(Paused)return;
+        var vk=(int)key.VirtualKey;
+        var ctrl=Win32Input.IsControlDown();
+        if(_undo is not null)
+        {
+            var undoKey=vk==0x13||(ctrl&&vk==0x5A)||vk==0x08;
+            var previous=_undo;_undo=null;
+            if(undoKey&&TextReplacer.TryUndo(previous.Foreground,previous.Focus,previous.Original,previous.Corrected,previous.SuffixLength,previous.SourceLayoutId))
+            {
+                _brain.RegisterUndo(previous.Original,previous.SourceLayout,previous.TargetLayout);
+                _buffer.Clear();key.Handled=true;return;
+            }
+        }
         var foreground=Win32Input.ForegroundWindow();
         var focus=Win32Input.FocusedWindow(foreground);
         if(foreground!=_lastForeground||focus!=_lastFocus){_buffer.Clear();_lastForeground=foreground;_lastFocus=focus;}
         if(PrivacyGuard.IsPrivateOrExcluded()){_buffer.Clear();return;}
-        var vk=(int)key.VirtualKey;
         if(vk==0x08){_buffer.Backspace();return;}
         if(vk is 0x25 or 0x26 or 0x27 or 0x28 or 0x23 or 0x24 or 0x2e or 0x09 or 0x1b){_buffer.Clear();return;}
-        if(Win32Input.IsControlDown()&&(vk is 0x41 or 0x43 or 0x56 or 0x58)){_buffer.Clear();return;}
+        if(ctrl&&(vk is 0x41 or 0x43 or 0x56 or 0x58)){_buffer.Clear();return;}
         if(key.Character is not char ch||char.IsControl(ch))return;
         if(char.IsWhiteSpace(ch)){ProcessBuffer(foreground,focus,key.LayoutId);_buffer.Clear();return;}
         _buffer.Add(key);
@@ -44,7 +56,12 @@ public sealed class InputCaptureEngine : IDisposable
         if(result.Action=="REPLACE")
         {
             var target=result.TargetLayout=="UK"?0x0422:0x0409;
-            TextReplacer.TryReplace(foreground,focus,word,result.Text,suffixLength,layoutId,target);
+            if(TextReplacer.TryReplace(foreground,focus,word,result.Text,suffixLength,layoutId,target))
+            {
+                var source=layoutId==0x0409?"EN":"UK";
+                _brain.Upsert(new BrainRule(word,source,result.TargetLayout,result.Text,"REPLACE",1,result.Source,false));
+                _undo=new UndoEntry(foreground,focus,word,result.Text,suffixLength,layoutId,source,result.TargetLayout);
+            }
         }
         else if(result.Action=="BLOCK_RU")
         {
@@ -54,4 +71,5 @@ public sealed class InputCaptureEngine : IDisposable
     }
     private static bool IsWordChar(char c)=>char.IsLetterOrDigit(c)||c=='\''||c=='’'||c=='-';
     public void Dispose(){_hook.KeyPressed-=OnKeyPressed;_hook.Dispose();}
+    private sealed record UndoEntry(nint Foreground,nint Focus,string Original,string Corrected,int SuffixLength,int SourceLayoutId,string SourceLayout,string TargetLayout);
 }

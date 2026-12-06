@@ -2,7 +2,7 @@ using System.Text.Json;
 namespace UASwitcher.Core;
 public static class AppSettingsTransfer
 {
-    private sealed record BackupFile(int SchemaVersion,DateTimeOffset CreatedUtc,UserSettings Settings,IReadOnlyList<BrainRule> Rules);
+    public sealed record BackupFile(int SchemaVersion,DateTimeOffset CreatedUtc,UserSettings Settings,IReadOnlyList<BrainRule> Rules);
     public static void Export(string settingsPath,BrainStore brain,string destination)
     {
         var settings=UserSettings.Load(settingsPath);

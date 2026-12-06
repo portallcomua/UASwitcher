@@ -14,7 +14,7 @@ public sealed class SettingsForm : Form
         Controls.Add(header);
         var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(16,8)};
         tabs.TabPages.Add(CreatePage(Localization.Get("main"),Localization.Get("startup"),Localization.Get("compatibility"),Localization.Get("hotkeys"),Localization.Get("auto_replace")));
-        tabs.TabPages.Add(CreatePage(Localization.Get("ai"),Localization.Get("local_engine"),Localization.Get("brain"),Localization.Get("cloud_pro"),Localization.Get("key_privacy")));
+        tabs.TabPages.Add(CreatePage(Localization.Get("ai"),Localization.Get("local_engine"),Localization.Get("brain"),Localization.Get("cloud_pro"),Localization.Get("key_privacy"),Localization.Get("manual_ai_hotkey")));
         tabs.TabPages.Add(new RulesSettingsPage(brain));
         tabs.TabPages.Add(new ProSettingsPage(paths));
         tabs.TabPages.Add(CreatePage(Localization.Get("stats"),Localization.Get("local_stats"),Localization.Get("phrase_tests"),Localization.Get("local_log")));

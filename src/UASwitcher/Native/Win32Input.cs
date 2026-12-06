@@ -1,0 +1,56 @@
+using System.Runtime.InteropServices;
+namespace UASwitcher.Native;
+internal static class Win32Input
+{
+    internal const uint InputKeyboard=1,KeyUp=0x0002,Unicode=0x0004;
+    internal const ushort VkBack=0x08,VkLeft=0x25,VkRight=0x27;
+    internal const uint WmInputLangChangeRequest=0x0050,KlfActivate=0x00000001;
+    private const nuint ExtraTag=0x55415357;
+    [StructLayout(LayoutKind.Sequential)] private struct KeyboardInput{public ushort Vk,Scan;public uint Flags,Time;public nuint ExtraInfo;}
+    [StructLayout(LayoutKind.Sequential)] private struct MouseInput{public int X,Y;public uint MouseData,Flags,Time;public nuint ExtraInfo;}
+    [StructLayout(LayoutKind.Explicit)] private struct InputUnion{[FieldOffset(0)]public KeyboardInput Keyboard;[FieldOffset(0)]public MouseInput Mouse;}
+    [StructLayout(LayoutKind.Sequential)] private struct Input{public uint Type;public InputUnion Data;}
+    [StructLayout(LayoutKind.Sequential)] private struct Rect{public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)] private struct GuiThreadInfo{public int Size;public uint Flags;public nint Active,Focus,Capture,MenuOwner,MoveSize,Caret;public Rect CaretRect;}
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out uint pid);
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread,ref GuiThreadInfo info);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint LoadKeyboardLayout(string klid,uint flags);
+    [DllImport("user32.dll")] private static extern bool PostMessage(nint hwnd,uint msg,nint wParam,nint lParam);
+    [DllImport("user32.dll",SetLastError=true)] private static extern uint SendInput(uint count,Input[] inputs,int size);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    internal static nint ForegroundWindow()=>GetForegroundWindow();
+    internal static nint FocusedWindow(nint foreground)
+    {
+        var thread=GetWindowThreadProcessId(foreground,out _);
+        var info=new GuiThreadInfo{Size=Marshal.SizeOf<GuiThreadInfo>()};
+        return GetGUIThreadInfo(thread,ref info)&&info.Focus!=0?info.Focus:foreground;
+    }
+    internal static bool IsControlDown()=>GetAsyncKeyState(0x11)<0;
+    internal static bool SwitchLayout(nint focus,int layoutId)
+    {
+        var klid=layoutId switch{0x0422=>"00000422",0x0409=>"00000409",_=>""};
+        if(klid=="")return false;
+        var hkl=LoadKeyboardLayout(klid,KlfActivate);
+        return hkl!=0&&PostMessage(focus,WmInputLangChangeRequest,0,hkl);
+    }
+    internal static bool ReplaceText(int deleteCount,int suffixCount,string replacement)
+    {
+        var items=new List<Input>();
+        for(var i=0;i<suffixCount;i++)AddKey(items,VkLeft,false);
+        for(var i=0;i<deleteCount;i++)AddKey(items,VkBack,false);
+        foreach(var ch in replacement){AddUnicode(items,ch,false);AddUnicode(items,ch,true);}
+        for(var i=0;i<suffixCount;i++)AddKey(items,VkRight,false);
+        if(items.Count==0)return true;
+        return SendInput((uint)items.Count,items.ToArray(),Marshal.SizeOf<Input>())==items.Count;
+    }
+    private static void AddKey(List<Input> items,ushort vk,bool up)
+    {
+        items.Add(new Input{Type=InputKeyboard,Data=new InputUnion{Keyboard=new KeyboardInput{Vk=vk,Flags=up?KeyUp:0,ExtraInfo=ExtraTag}}});
+        items.Add(new Input{Type=InputKeyboard,Data=new InputUnion{Keyboard=new KeyboardInput{Vk=vk,Flags=up?0:KeyUp,ExtraInfo=ExtraTag}}});
+    }
+    private static void AddUnicode(List<Input> items,char ch,bool up)
+    {
+        items.Add(new Input{Type=InputKeyboard,Data=new InputUnion{Keyboard=new KeyboardInput{Scan=ch,Flags=Unicode|(up?KeyUp:0),ExtraInfo=ExtraTag}}});
+    }
+}

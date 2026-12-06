@@ -5,7 +5,7 @@ internal static class Win32Input
     internal const uint InputKeyboard=1,KeyUp=0x0002,Unicode=0x0004;
     internal const ushort VkBack=0x08,VkLeft=0x25,VkRight=0x27;
     internal const uint WmInputLangChangeRequest=0x0050,KlfActivate=0x00000001;
-    private const nuint ExtraTag=0x55415357;
+    private static readonly nuint ExtraTag=(nuint)0x55415357;
     [StructLayout(LayoutKind.Sequential)] private struct KeyboardInput{public ushort Vk,Scan;public uint Flags,Time;public nuint ExtraInfo;}
     [StructLayout(LayoutKind.Sequential)] private struct MouseInput{public int X,Y;public uint MouseData,Flags,Time;public nuint ExtraInfo;}
     [StructLayout(LayoutKind.Explicit)] private struct InputUnion{[FieldOffset(0)]public KeyboardInput Keyboard;[FieldOffset(0)]public MouseInput Mouse;}

@@ -1,0 +1,56 @@
+using UASwitcher.Native;
+namespace UASwitcher.Core;
+public sealed class InputCaptureEngine : IDisposable
+{
+    private readonly KeyboardHook _hook=new();
+    private readonly InputBuffer _buffer=new();
+    private readonly CorrectionEngine _engine;
+    private nint _lastForeground,_lastFocus;
+    public bool Paused { get; set; }
+    public event Action<string>? AlertRequested;
+    public InputCaptureEngine(CorrectionEngine engine)
+    {
+        _engine=engine;
+        _hook.KeyPressed+=OnKeyPressed;
+    }
+    public void Start()=>_hook.Start();
+    private void OnKeyPressed(object? sender,KeyStroke key)
+    {
+        if(Paused)return;
+        var foreground=Win32Input.ForegroundWindow();
+        var focus=Win32Input.FocusedWindow(foreground);
+        if(foreground!=_lastForeground||focus!=_lastFocus){_buffer.Clear();_lastForeground=foreground;_lastFocus=focus;}
+        if(PrivacyGuard.IsPrivateOrExcluded()){_buffer.Clear();return;}
+        var vk=(int)key.VirtualKey;
+        if(vk==0x08){_buffer.Backspace();return;}
+        if(vk is 0x25 or 0x26 or 0x27 or 0x28 or 0x23 or 0x24 or 0x2e or 0x09 or 0x1b){_buffer.Clear();return;}
+        if(Win32Input.IsControlDown()&&vk is 0x41 or 0x43 or 0x56 or 0x58){_buffer.Clear();return;}
+        if(key.Character is not char ch||char.IsControl(ch))return;
+        if(char.IsWhiteSpace(ch)){ProcessBuffer(foreground,focus,key.LayoutId);_buffer.Clear();return;}
+        _buffer.Add(key);
+        if(_buffer.Text.Length>256)_buffer.Clear();
+    }
+    private void ProcessBuffer(nint foreground,nint focus,int layoutId)
+    {
+        var raw=_buffer.Text;
+        if(string.IsNullOrWhiteSpace(raw)||TechnicalTokenFilter.ShouldBypass(raw))return;
+        var start=0;while(start<raw.Length&&!IsWordChar(raw[start]))start++;
+        var end=raw.Length;while(end>start&&!IsWordChar(raw[end-1]))end--;
+        if(end<=start)return;
+        var word=raw.Substring(start,end-start);
+        var suffixLength=raw.Length-end;
+        var result=_engine.Evaluate(word,layoutId);
+        if(result.Action=="REPLACE")
+        {
+            var target=result.TargetLayout=="UK"?0x0422:0x0409;
+            TextReplacer.TryReplace(foreground,focus,word,result.Text,suffixLength,layoutId,target);
+        }
+        else if(result.Action=="BLOCK_RU")
+        {
+            TextReplacer.TryReplace(foreground,focus,word,"",suffixLength,layoutId,0x0422);
+            AlertRequested?.Invoke("Увага: UASwitcher не працює з мовою агресора. Розкладку перемкнено на українську.");
+        }
+    }
+    private static bool IsWordChar(char c)=>char.IsLetterOrDigit(c)||c=='\''||c=='’'||c=='-';
+    public void Dispose(){_hook.KeyPressed-=OnKeyPressed;_hook.Dispose();}
+}

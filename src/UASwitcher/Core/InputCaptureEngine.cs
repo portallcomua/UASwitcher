@@ -9,6 +9,7 @@ public sealed class InputCaptureEngine : IDisposable
     private readonly BrainStore _brain;
     private UndoEntry? _undo;
     private nint _lastForeground,_lastFocus;
+    private DateTime _lastInputUtc=DateTime.UtcNow;
     private bool _paused;
     public bool Paused { get=>_paused; set{_paused=value;if(value){_buffer.Clear();_undo=null;}} }
     public event Action<string>? AlertRequested;
@@ -22,6 +23,8 @@ public sealed class InputCaptureEngine : IDisposable
     {
         if(Paused)return;
         var vk=(int)key.VirtualKey;
+        if(DateTime.UtcNow-_lastInputUtc>TimeSpan.FromSeconds(30)){_buffer.Clear();_undo=null;}
+        _lastInputUtc=DateTime.UtcNow;
         var ctrl=Win32Input.IsControlDown();
         if(_undo is not null)
         {

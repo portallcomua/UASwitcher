@@ -13,6 +13,17 @@ internal static class Win32Keyboard
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(nint hwnd,out uint processId);
     [DllImport("user32.dll")] internal static extern nint GetKeyboardLayout(uint threadId);
     [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] internal static extern bool GetKeyboardState(byte[] state);
+    [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] internal static extern short GetKeyState(int key);
+    internal static void FillKeyboardState(byte[] state)
+    {
+        GetKeyboardState(state);
+        foreach(var key in new[]{0x10,0x11,0x12,0xA0,0xA1,0xA2,0xA3,0xA4,0xA5})
+            state[key]=(byte)(GetAsyncKeyState(key)<0?0x80:0);
+        state[0x14]=(byte)(GetKeyState(0x14)&1);
+        state[0x90]=(byte)(GetKeyState(0x90)&1);
+        state[0x91]=(byte)(GetKeyState(0x91)&1);
+    }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern int ToUnicodeEx(uint virtualKey,uint scanCode,byte[] keyState,[Out,MarshalAs(UnmanagedType.LPWStr)] char[] buffer,int bufferSize,uint flags,nint keyboardLayout);
     internal delegate nint HookProc(int code,nint wParam,nint lParam);
 }

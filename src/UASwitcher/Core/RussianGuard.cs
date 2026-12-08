@@ -32,16 +32,14 @@ public static class RussianGuard
         if (layoutId == 0x0409)
         {
             var rawTokens = text.Split(
-                new[] { ' ', '	', '', '
-', '!', '?' },
+                new[] { ' ', '\t', '\r', '\n', '!', '?' },
                 StringSplitOptions.RemoveEmptyEntries);
             if (rawTokens.Any(t => EnglishLayoutRussian.Contains(t) || EnglishLayoutRussian.Contains(t.TrimEnd('.', ',', ';', ':'))))
                 return true;
         }
 
         var tokens = text.Split(
-            new[] { ' ', '	', '', '
-', ',', '.', '!', '?', ';', ':' },
+            new[] { ' ', '\t', '\r', '\n', ',', '.', '!', '?', ';', ':' },
             StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Any(t => t.Any(c => "ёыэъЁЫЭЪ".Contains(c)))) return true;
         if (tokens.Any(t => StrongRussian.Contains(t))) return true;

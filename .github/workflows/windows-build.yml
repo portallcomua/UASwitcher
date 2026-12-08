@@ -27,11 +27,11 @@ jobs:
         run: |
           $source = Join-Path $PWD 'artifacts\portable'
           $output = Join-Path $PWD 'artifacts\installer'
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss "/DAppVersion=2.0.0" "/DSourceDir=$source" "/DOutputDir=$output"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss "/DAppVersion=2.1.0" "/DSourceDir=$source" "/DOutputDir=$output"
       - uses: actions/upload-artifact@v4
         with:
-          name: UASwitcher-2.0.0-win-x64
+          name: UASwitcher-2.1.0-win-x64
           path: |
             artifacts/portable/
-            artifacts/installer/UASwitcher-Setup-2.0.0.exe
+            artifacts/installer/UASwitcher-Setup.exe
           if-no-files-found: error

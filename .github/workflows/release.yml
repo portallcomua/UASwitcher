@@ -26,7 +26,7 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss "/DAppVersion=${{ github.ref_name }}" "/DSourceDir=$source" "/DOutputDir=$output"
       - name: Create portable ZIP
         shell: pwsh
-        run: Compress-Archive -Path artifacts/portable/* -DestinationPath UASwitcher-Portable.zip
+        run: Compress-Archive -Path artifacts/portable/* -DestinationPath UASwitcher-${{ github.ref_name }}-win-x64-portable.zip
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:

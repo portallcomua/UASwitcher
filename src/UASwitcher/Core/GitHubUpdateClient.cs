@@ -6,7 +6,7 @@ public sealed class GitHubUpdateClient
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(8) };
     public GitHubUpdateClient()
     {
-        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("UASwitcher", "2.0"));
+        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("UASwitcher", "2.1"));
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
     }
     public async Task<ReleaseInfo?> GetLatestAsync(CancellationToken ct = default)

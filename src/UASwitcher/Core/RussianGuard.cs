@@ -1,21 +1,41 @@
 namespace UASwitcher.Core;
+
 public static class RussianGuard
 {
     private static readonly HashSet<string> StrongRussian = new(StringComparer.OrdinalIgnoreCase)
     {
-        "привет","человек","хорошо","почему","спасибо","здравствуйте","пожалуйста","сейчас","конечно","работать","говорить","россия","русский","российский","как","дела","что","это","меня","тебя","потому","пока","где","когда","зачем","сегодня","вчера"
+        "привет", "человек", "хорошо", "почему", "спасибо", "здравствуйте", "пожалуйста",
+        "сейчас", "конечно", "работать", "россия", "русский", "российский", "москва",
+        "как", "дела", "что", "это", "меня", "тебя", "потому", "где", "когда", "зачем",
+        "сегодня", "вчера", "вообще", "который", "ничего", "очень", "может", "можно",
+        "нельзя", "нужно", "извините", "простите", "понятно", "всегда", "никогда",
+        "кстати", "наверное", "кажется", "увидеть", "сделать", "сказать", "большой"
     };
+
     private static readonly HashSet<string> EnglishLayoutRussian = new(StringComparer.OrdinalIgnoreCase)
     {
-        "ghbdtn","rfr","ltkf","gjxtve","tcnm","xtkjdtr","cgjcb,j","gj;fkeqcnf"
+        "ghbdtn", "rfr", "ltkf", "gjxtve", "xtkjdtr", "cgfcb,j", "gj;fkeqcnf",
+        "plhfdcndeqnt", "[jhjij", "ctqxfc", "rjytxyj", "hf,jnfnm", "hjccbz",
+        "heccrbq", "vtyz", "nt,z", "gjnjve", "rulf", "pfxtv", "ctujlyz", "dxthf",
+        "djj,ot", "ybxtuj", "jxtym", "vj;tn", "vj;yj", "ytkmpt", "ye;yj", "gjyznmj"
     };
-    public static bool IsStrongRussian(string text,int layoutId)
+
+    private static readonly HashSet<string> UkrainianLayoutRussian = new(StringComparer.OrdinalIgnoreCase)
     {
-        var tokens=text.Split(new[]{' ','\t','\r','\n',',','.','!','?',';',':'},StringSplitOptions.RemoveEmptyEntries);
-        if(tokens.Any(t=>t.Any(c=>"ёыэъЁЫЭЪ".Contains(c))))return true;
-        var hits=tokens.Count(t=>StrongRussian.Contains(t));
-        if(hits>=1)return true;
-        if(layoutId==0x0409 && tokens.Any(t=>EnglishLayoutRussian.Contains(t)))return true;
+        "прівет", "спасіба", "спасібо", "пожалуйста", "харашо", "канешно", "сєйчас"
+    };
+
+    public static bool IsStrongRussian(string text, int layoutId)
+    {
+        var tokens = text.Split(
+            new[] { ' ', '\t', '\r', '\n', ',', '.', '!', '?', ';', ':' },
+            StringSplitOptions.RemoveEmptyEntries);
+
+        if (tokens.Any(t => t.Any(c => "ёыэъЁЫЭЪ".Contains(c)))) return true;
+        if (tokens.Any(t => StrongRussian.Contains(t))) return true;
+        if (layoutId == 0x0409 && tokens.Any(t => EnglishLayoutRussian.Contains(t))) return true;
+        if (layoutId == 0x0422 && tokens.Any(t => UkrainianLayoutRussian.Contains(t))) return true;
+
         return false;
     }
 }

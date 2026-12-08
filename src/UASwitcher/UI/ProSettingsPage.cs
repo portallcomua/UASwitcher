@@ -35,8 +35,8 @@ public sealed class ProSettingsPage : TabPage
         _consent.Location = new Point(20, 148); _consent.Checked = _settings.CloudDataConsent; _consent.Enabled = false;
         var modelLabel = new Label { Text = Localization.Get("model"), AutoSize = true, Location = new Point(405, 118) };
         _model.Location = new Point(405, 140);
-        _model.Items.AddRange(new object[] { "Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite" });
-        _model.SelectedIndex = _settings.GeminiModelId == "gemini-3.5-flash-lite" ? 1 : 0; _model.Enabled = false;
+        _model.Items.AddRange(new object[] { "Gemini 2.5 Flash", "Gemini 2.5 Flash-Lite" });
+        _model.SelectedIndex = _settings.GeminiModelId == "gemini-2.5-flash-lite" ? 1 : 0; _model.Enabled = false;
         var costNote = new Label { Text = Localization.Get("cost_note"), AutoSize = true, Location = new Point(405, 168), MaximumSize = new Size(360, 34), ForeColor = Color.DimGray };
         var pricingLink = new LinkLabel { Text = Localization.Get("pricing_link"), AutoSize = true, Location = new Point(405, 205) };
         pricingLink.LinkClicked += (_, _) => Process.Start(new ProcessStartInfo("https://ai.google.dev/gemini-api/docs/pricing") { UseShellExecute = true });
@@ -74,7 +74,7 @@ public sealed class ProSettingsPage : TabPage
             _settings.CloudAiEnabled = _cloud.Checked && _consent.Checked;
             _settings.CloudDataConsent = _consent.Checked;
         }
-        _settings.GeminiModelId = _model.SelectedIndex == 1 ? "gemini-3.5-flash-lite" : "gemini-3.8-flash";
+        _settings.GeminiModelId = _model.SelectedIndex == 1 ? "gemini-2.5-flash-lite" : "gemini-2.5-flash";
         _settings.SetGeminiApiKey(_apiKey.Text);
         _settings.Save(_paths.SettingsFile);
         _status.Text = Localization.Get("saved");

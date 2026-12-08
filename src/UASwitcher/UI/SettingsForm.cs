@@ -9,13 +9,13 @@ public sealed class SettingsForm : Form
     public SettingsForm(AppPaths paths,BrainStore brain,bool paused)
     {
         _paths=paths;_settings=UserSettings.Load(paths.SettingsFile);
-        Text="UASwitcher 2.0 — "+Localization.Get("settings");
+        Text="UASwitcher 2.1 — "+Localization.Get("settings");
         StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(780,560);Size=new Size(900,660);
         BackColor=Color.FromArgb(246,248,251);Font=new Font("Segoe UI",9.5f);
         FormBorderStyle=FormBorderStyle.Sizable;MaximizeBox=true;
         try{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{}
         var header=new RoundedPanel{Dock=DockStyle.Top,Height=78,BackColor=Color.White,Padding=new Padding(24,15,24,10)};
-        header.Controls.Add(new Label{Text="UASwitcher 2.0",AutoSize=true,Font=new Font("Segoe UI Semibold",18),ForeColor=Color.FromArgb(30,45,65),Location=new Point(22,13)});
+        header.Controls.Add(new Label{Text="UASwitcher 2.1",AutoSize=true,Font=new Font("Segoe UI Semibold",18),ForeColor=Color.FromArgb(30,45,65),Location=new Point(22,13)});
         header.Controls.Add(new Label{Text=Localization.Get("subtitle"),AutoSize=true,ForeColor=Color.Gray,Location=new Point(25,47)});
         var tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(16,8)};
         tabs.TabPages.Add(CreateGeneralPage());

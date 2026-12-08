@@ -92,8 +92,6 @@ public sealed class DictionaryMatcher
         var targetKnown = IsKnown(converted, currentEnglish);
         if (targetKnown) return true;
 
-        if (word.Contains('.')) return false;
-
         return NgramScorer.ShouldConvertByNgrams(word, currentEnglish, out converted);
     }
 

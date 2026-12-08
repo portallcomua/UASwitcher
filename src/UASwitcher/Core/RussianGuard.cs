@@ -27,15 +27,25 @@ public static class RussianGuard
 
     public static bool IsStrongRussian(string text, int layoutId)
     {
-        var tokens = text.Split(
-            new[] { ' ', '\t', '\r', '\n', ',', '.', '!', '?', ';', ':' },
-            StringSplitOptions.RemoveEmptyEntries);
+        if (string.IsNullOrWhiteSpace(text)) return false;
 
+        if (layoutId == 0x0409)
+        {
+            var rawTokens = text.Split(
+                new[] { ' ', '	', '', '
+', '!', '?' },
+                StringSplitOptions.RemoveEmptyEntries);
+            if (rawTokens.Any(t => EnglishLayoutRussian.Contains(t) || EnglishLayoutRussian.Contains(t.TrimEnd('.', ',', ';', ':'))))
+                return true;
+        }
+
+        var tokens = text.Split(
+            new[] { ' ', '	', '', '
+', ',', '.', '!', '?', ';', ':' },
+            StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Any(t => t.Any(c => "ёыэъЁЫЭЪ".Contains(c)))) return true;
         if (tokens.Any(t => StrongRussian.Contains(t))) return true;
-        if (layoutId == 0x0409 && tokens.Any(t => EnglishLayoutRussian.Contains(t))) return true;
         if (layoutId == 0x0422 && tokens.Any(t => UkrainianLayoutRussian.Contains(t))) return true;
-
         return false;
     }
 }

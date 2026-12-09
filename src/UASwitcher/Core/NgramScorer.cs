@@ -8,6 +8,7 @@ public static class NgramScorer
     private const string UkVowels = "аеєиіїоуюяАЕЄИІЇОУЮЯ";
 
     private static readonly Lazy<LmTables> TrainedLm = new(LoadTrainedLm);
+    public static bool IsModelLoaded => TrainedLm.Value.HasFullTables;
 
     private static readonly Dictionary<string, double> FallbackEnBigrams = new(StringComparer.OrdinalIgnoreCase)
     {

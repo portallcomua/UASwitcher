@@ -17,6 +17,26 @@ public static class LayoutMapper
 
     private static readonly Dictionary<char, char> UkToEn = EnToUk.ToDictionary(x => x.Value, x => x.Key);
 
+    public static string GetLayoutFamily(int layoutId) => (layoutId & 0x03FF) switch
+    {
+        0x09 => "EN",
+        0x22 => "UK",
+        0x19 => "RU",
+        _ => ""
+    };
+
+    public static bool IsEnglishLayout(int layoutId) => (layoutId & 0x03FF) == 0x09;
+    public static bool IsUkrainianLayout(int layoutId) => (layoutId & 0x03FF) == 0x22;
+    public static bool IsRussianLayout(int layoutId) => (layoutId & 0x03FF) == 0x19;
+
+    public static int DefaultLayoutId(string family) => family switch
+    {
+        "UK" => 0x0422,
+        "EN" => 0x0409,
+        "RU" => 0x0419,
+        _ => 0
+    };
+
     public static bool IsMappedUkLetterFromEn(char ch) =>
         ch is ';' or ':' or '[' or '{' or ']' or '}' or '\'' or '"' or ',' or '<' or '.' or '>' or '\u0060' or '~';
 
@@ -27,6 +47,17 @@ public static class LayoutMapper
     {
         var map = englishToUkrainian ? EnToUk : UkToEn;
         return map.TryGetValue(ch, out var mapped) ? mapped : ch;
+    }
+
+    public static char ConvertChar(char original, bool englishToUkrainian)
+    {
+        var map = englishToUkrainian ? EnToUk : UkToEn;
+        if (map.TryGetValue(original, out var exact))
+            return exact;
+        var lower = char.ToLowerInvariant(original);
+        if (map.TryGetValue(lower, out var converted))
+            return char.IsUpper(original) ? char.ToUpperInvariant(converted) : converted;
+        return original;
     }
 
     public static string Convert(string text, bool englishToUkrainian)

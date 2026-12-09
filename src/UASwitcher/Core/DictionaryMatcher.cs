@@ -6,6 +6,8 @@ public sealed class DictionaryMatcher
     private readonly HashSet<string> _en;
     private readonly HashSet<string> _ukPrefixes;
     private readonly HashSet<string> _enPrefixes;
+    public int UkWordCount => _uk.Count;
+    public int EnWordCount => _en.Count;
 
     public DictionaryMatcher(IEnumerable<string>? ukrainian = null, IEnumerable<string>? english = null)
     {

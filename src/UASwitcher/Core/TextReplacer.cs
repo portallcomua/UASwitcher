@@ -11,11 +11,18 @@ public static class TextReplacer
     {
         if (string.IsNullOrEmpty(original) || original.Length > 256 || suffixLength < 0 || suffixLength > 24)
             return false;
-        if (Win32Input.ForegroundWindow() != expectedForeground || Win32Input.FocusedWindow(expectedForeground) != expectedFocus)
+        if (Win32Input.ForegroundWindow() != expectedForeground)
             return false;
         if (PrivacyGuard.IsPrivateOrExcluded()) return false;
-        if (!Win32Input.SwitchLayout(expectedFocus, targetLayout)) return false;
-        if (Win32Input.ReplaceText(original.Length, suffixLength, replacement, trailingChar)) return true;
+
+        // Best-effort OS layout switch; never abort text replacement if PostMessage is blocked or delayed.
+        var switchOk = Win32Input.SwitchLayout(expectedFocus, targetLayout);
+        if (!switchOk)
+            HookDiagnostics.Record("SWITCH_WARN", $"SwitchLayout target=0x{targetLayout:X4} returned false (proceeding with SendInput)");
+
+        if (Win32Input.ReplaceText(original.Length, suffixLength, replacement, trailingChar))
+            return true;
+
         Win32Input.SwitchLayout(expectedFocus, currentLayout);
         return false;
     }
@@ -27,10 +34,11 @@ public static class TextReplacer
     {
         if (string.IsNullOrEmpty(corrected) || corrected.Length > 256 || suffixLength < 0 || suffixLength > 24)
             return false;
-        if (Win32Input.ForegroundWindow() != expectedForeground || Win32Input.FocusedWindow(expectedForeground) != expectedFocus)
+        if (Win32Input.ForegroundWindow() != expectedForeground)
             return false;
         if (PrivacyGuard.IsPrivateOrExcluded()) return false;
-        if (!Win32Input.SwitchLayout(expectedFocus, restoreLayout)) return false;
+
+        Win32Input.SwitchLayout(expectedFocus, restoreLayout);
         var deleteLen = corrected.Length + Math.Max(0, trailingCount);
         var restoreText = originalTrailing is char ot && ot != '\r' && ot != '\n'
             ? original + ot

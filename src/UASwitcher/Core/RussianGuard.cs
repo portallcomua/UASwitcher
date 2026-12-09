@@ -29,7 +29,7 @@ public static class RussianGuard
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
 
-        if (layoutId == 0x0409)
+        if (LayoutMapper.IsEnglishLayout(layoutId))
         {
             var rawTokens = text.Split(
                 new[] { ' ', '\t', '\r', '\n', '!', '?' },
@@ -43,7 +43,7 @@ public static class RussianGuard
             StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Any(t => t.Any(c => "ёыэъЁЫЭЪ".Contains(c)))) return true;
         if (tokens.Any(t => StrongRussian.Contains(t))) return true;
-        if (layoutId == 0x0422 && tokens.Any(t => UkrainianLayoutRussian.Contains(t))) return true;
+        if (LayoutMapper.IsUkrainianLayout(layoutId) && tokens.Any(t => UkrainianLayoutRussian.Contains(t))) return true;
         return false;
     }
 }

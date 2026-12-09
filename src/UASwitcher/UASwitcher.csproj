@@ -9,7 +9,7 @@
     <ApplicationIcon>..\..\icon.ico</ApplicationIcon>
     <AssemblyName>UASwitcher</AssemblyName>
     <RootNamespace>UASwitcher</RootNamespace>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <Authors>UAServer</Authors>
     <Product>UASwitcher</Product>
     <Description>Ukrainian-English keyboard layout assistant</Description>

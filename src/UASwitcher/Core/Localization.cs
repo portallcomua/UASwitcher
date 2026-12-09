@@ -8,7 +8,7 @@ public static class Localization
         ["settings"]=("Налаштування","Settings"),["pause"]=("Пауза","Pause"),["resume"]=("Продовжити","Resume"),
         ["language"]=("Мова програми","Application language"),["exit"]=("Вихід","Exit"),
         ["main"]=("Основне","General"),["ai"]=("AI / Режими","AI / Modes"),["rules"]=("Правила","Rules"),
-        ["pro_ads"]=("PRO та реклама","PRO & Advertising"),["stats"]=("Статистика","Statistics"),
+        ["pro_ads"]=("PRO та реклама","PRO & Advertising"),["stats"]=("Статистика","Statistics"),["diag"]=("Діагностика","Diagnostics"),
         ["startup"]=("Автозапуск","Start with Windows"),["compatibility"]=("Сумісність і затримки","Compatibility and delays"),
         ["hotkeys"]=("Гарячі клавіші","Hotkeys"),["auto_replace"]=("Автоматична заміна","Automatic correction"),
         ["local_engine"]=("Локальний рушій і словники","Local engine and dictionaries"),

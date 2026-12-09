@@ -221,4 +221,41 @@ public sealed class CoreTests
     [InlineData("ukrposhta", true)]
     public void DoesNotFalseConvertRealBrandNamesInLm(string input, bool fromEn)
         => Assert.False(NgramScorer.ShouldConvertByNgrams(input, fromEn, out _));
+
+    [Theory]
+    [InlineData(0x0409, "EN")]
+    [InlineData(0x0809, "EN")]
+    [InlineData(0x1009, "EN")]
+    [InlineData(0x0422, "UK")]
+    [InlineData(0x0419, "RU")]
+    public void NormalizesWindowsLayoutVariantsByPrimaryLanguage(int layoutId, string expectedFamily)
+        => Assert.Equal(expectedFamily, LayoutMapper.GetLayoutFamily(layoutId));
+
+    [Theory]
+    [InlineData("ghbdsn", 0x0809, "привіт", "UK")]
+    [InlineData("ghbdsn", 0x0409, "привіт", "UK")]
+    public void ConvertsStandardAndRegionalEnglishLayoutsToUkrainian(string input, int layoutId, string expectedText, string expectedTarget)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "UASwitcher-langvar-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        using var brain = new BrainStore(Path.Combine(root, "brain.db"));
+        var matcher = DictionaryMatcher.LoadBundled(Path.Combine(AppContext.BaseDirectory));
+        var engine = new CorrectionEngine(brain, matcher);
+        var result = engine.Evaluate(input, layoutId);
+        Assert.Equal("REPLACE", result.Action);
+        Assert.Equal(expectedText, result.Text);
+        Assert.Equal(expectedTarget, result.TargetLayout);
+    }
+
+    [Fact]
+    public void EnqueueUpsertUpdatesInMemoryCacheImmediatelyWithoutBlocking()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "UASwitcher-asyncbrain-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        using var brain = new BrainStore(Path.Combine(root, "brain.db"));
+        brain.EnqueueUpsert(new BrainRule("ghbdsn", "EN", "UK", "привіт", "REPLACE", 1, "MIDWORD_PREFIX", false));
+        var cached = brain.Find("ghbdsn", "EN", "UK");
+        Assert.NotNull(cached);
+        Assert.Equal("привіт", cached!.CorrectedText);
+    }
 }

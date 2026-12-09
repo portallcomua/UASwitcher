@@ -19,7 +19,10 @@ public sealed class InputCaptureEngine : IDisposable
 
     private UndoEntry? _undo;
     private LastCommittedEntry? _lastCommitted;
+    private PendingSwitchState? _pendingSwitch;
     private nint _lastForeground, _lastFocus;
+    private int _lastEnLayoutId = 0x0409;
+    private int _lastUkLayoutId = 0x0422;
     private DateTime _lastInputUtc = DateTime.UtcNow;
     private DateTime _lastCloudRequestUtc = DateTime.MinValue;
     private long _inputSequence;
@@ -58,8 +61,19 @@ public sealed class InputCaptureEngine : IDisposable
         _recentCommitted.Clear();
         _undo = null;
         _lastCommitted = null;
+        _pendingSwitch = null;
         _spanTracker.Cancel();
     }
+
+    private void RememberLayoutVariant(int layoutId)
+    {
+        if (layoutId == 0) return;
+        if (LayoutMapper.IsEnglishLayout(layoutId)) _lastEnLayoutId = layoutId;
+        else if (LayoutMapper.IsUkrainianLayout(layoutId)) _lastUkLayoutId = layoutId;
+    }
+
+    private int TargetLayoutIdForFamily(string targetFamily) =>
+        targetFamily == "UK" ? _lastUkLayoutId : _lastEnLayoutId;
 
     private void OnMouseClicked(object? sender, EventArgs e)
     {
@@ -72,6 +86,7 @@ public sealed class InputCaptureEngine : IDisposable
         if (Paused || !AutoCorrectionEnabled) return;
         var sequence = Interlocked.Increment(ref _inputSequence);
         var vk = (int)key.VirtualKey;
+        RememberLayoutVariant(key.LayoutId);
 
         if (DateTime.UtcNow - _lastInputUtc > TimeSpan.FromSeconds(30))
             ResetTracking();
@@ -90,9 +105,11 @@ public sealed class InputCaptureEngine : IDisposable
                     previous.Original, previous.Corrected, previous.SuffixLength,
                     previous.SourceLayoutId, previous.TrailingCount, previous.OriginalTrailing))
             {
-                _brain.RegisterUndo(previous.Original, previous.SourceLayout, previous.TargetLayout);
+                _brain.EnqueueRegisterUndo(previous.Original, previous.SourceLayout, previous.TargetLayout);
+                HookDiagnostics.Record("UNDO", $"{previous.Corrected} -> {previous.Original}");
                 _buffer.Clear();
                 _recentCommitted.Clear();
+                _pendingSwitch = null;
                 _spanTracker.Cancel();
                 key.Handled = true;
                 return;
@@ -127,10 +144,12 @@ public sealed class InputCaptureEngine : IDisposable
             {
                 _buffer.Clear();
                 _recentCommitted.Clear();
+                _pendingSwitch = null;
             }
             else
             {
                 _buffer.Backspace();
+                if (_buffer.Text.Length == 0) _pendingSwitch = null;
             }
             if (_sentenceContext.Length > 0) _sentenceContext.Length--;
             return;
@@ -141,6 +160,7 @@ public sealed class InputCaptureEngine : IDisposable
             _buffer.Clear();
             _lastCommitted = null;
             _recentCommitted.Clear();
+            _pendingSwitch = null;
             _spanTracker.Observe(foreground, false, true, sequence);
             if (vk == 0x1b) _sentenceContext.Clear();
             return;
@@ -152,11 +172,12 @@ public sealed class InputCaptureEngine : IDisposable
             return;
         }
 
-        if (key.Character is not char ch)
+        if (key.Character is not char rawCh)
             return;
 
-        if (ch == '\r' || ch == '\n')
+        if (rawCh == '\r' || rawCh == '\n')
         {
+            _pendingSwitch = null;
             _spanTracker.Observe(foreground, false, true, sequence);
             ProcessBuffer(foreground, focus, key.LayoutId, sequence, '\r', out var consumed);
             if (consumed) key.Handled = true;
@@ -166,12 +187,56 @@ public sealed class InputCaptureEngine : IDisposable
             return;
         }
 
-        if (char.IsControl(ch)) return;
+        if (char.IsControl(rawCh)) return;
 
-        var canBeWordChar = IsWordChar(ch) || (key.LayoutId == 0x0409 && LayoutMapper.IsMappedUkLetterFromEn(ch));
+        // Post-midword layout-switch grace window: if OS/TSF hasn't switched HKL yet after TryMidWordSwitch,
+        // map the physical key on the fly to the target layout so fast typing (e.g. 'ghbdsn') never mixes layouts!
+        var ch = rawCh;
+        var effectiveLayoutId = key.LayoutId;
+        var currentFamily = LayoutMapper.GetLayoutFamily(key.LayoutId);
+
+        if (_pendingSwitch is { } ps)
+        {
+            if (DateTime.UtcNow > ps.UntilUtc || ps.Foreground != foreground)
+            {
+                _pendingSwitch = null;
+            }
+            else if (currentFamily == ps.TargetFamily)
+            {
+                _pendingSwitch = null;
+            }
+            else if (currentFamily == ps.SourceFamily)
+            {
+                var toUk = ps.TargetFamily == "UK";
+                var mapped = LayoutMapper.ConvertChar(rawCh, toUk);
+                var mappedIsWord = IsWordChar(mapped);
+                if (mappedIsWord)
+                {
+                    if (Win32Input.SendUnicodeChar(mapped))
+                    {
+                        Win32Input.SwitchLayout(focus, ps.TargetLayoutId);
+                        _buffer.AddChar(mapped);
+                        _pendingSwitch = ps with { UntilUtc = DateTime.UtcNow.AddMilliseconds(650) };
+                        AppendContext(mapped.ToString());
+                        key.Handled = true;
+                        return;
+                    }
+                }
+                else
+                {
+                    _pendingSwitch = null;
+                    ch = mapped;
+                    effectiveLayoutId = ps.TargetLayoutId;
+                }
+            }
+        }
+
+        var effectiveIsEn = LayoutMapper.IsEnglishLayout(effectiveLayoutId);
+        var canBeWordChar = IsWordChar(ch) || (effectiveIsEn && LayoutMapper.IsMappedUkLetterFromEn(ch));
         if (!canBeWordChar && (char.IsWhiteSpace(ch) || char.IsPunctuation(ch) || char.IsSymbol(ch)))
         {
-            ProcessBuffer(foreground, focus, key.LayoutId, sequence, ch, out var consumedDelimiter);
+            _pendingSwitch = null;
+            ProcessBuffer(foreground, focus, effectiveLayoutId, sequence, ch, out var consumedDelimiter);
             if (consumedDelimiter)
             {
                 key.Handled = true;
@@ -186,8 +251,8 @@ public sealed class InputCaptureEngine : IDisposable
         }
 
         _spanTracker.Observe(foreground, true, false, sequence);
-        _buffer.Add(key);
-        if (TryMidWordSwitch(foreground, focus, key.LayoutId))
+        _buffer.AddChar(ch);
+        if (TryMidWordSwitch(foreground, focus, effectiveLayoutId))
         {
             key.Handled = true;
             return;
@@ -214,18 +279,25 @@ public sealed class InputCaptureEngine : IDisposable
 
         if (string.IsNullOrEmpty(origOnScreenPhrase)) return false;
 
-        var targetId = result.TargetLayout == "UK" ? 0x0422 : 0x0409;
+        var targetId = TargetLayoutIdForFamily(result.TargetLayout);
         if (!TextReplacer.TryReplace(foreground, focus, origOnScreenPhrase, fixedPhrase, 0, layoutId, targetId))
+        {
+            HookDiagnostics.Record("MIDWORD_FAIL", $"proc={PrivacyGuard.GetForegroundProcessName()} layout=0x{layoutId:X4} buf={raw}");
             return false;
+        }
 
         var (fullOriginalPhrase, _) = ExpandWithPhraseBackfill(
             foreground, focus, layoutId, raw, result.Text, result.TargetLayout);
-        var sourceLayout = layoutId == 0x0409 ? "EN" : "UK";
+        var sourceLayout = LayoutMapper.GetLayoutFamily(layoutId);
+        if (sourceLayout == "") sourceLayout = result.TargetLayout == "UK" ? "EN" : "UK";
 
-        _brain.Upsert(new BrainRule(fullOriginalPhrase, sourceLayout, result.TargetLayout, fixedPhrase, "REPLACE", 1, result.Source, false));
+        _brain.EnqueueUpsert(new BrainRule(fullOriginalPhrase, sourceLayout, result.TargetLayout, fixedPhrase, "REPLACE", 1, result.Source, false));
         _buffer.SetText(result.Text);
         AppendContext(fixedPhrase);
         _recentCommitted.Clear();
+        _pendingSwitch = new PendingSwitchState(foreground, sourceLayout, result.TargetLayout, targetId, DateTime.UtcNow.AddMilliseconds(650));
+
+        HookDiagnostics.Record("MIDWORD_OK", $"{fullOriginalPhrase} -> {fixedPhrase} ({sourceLayout}->{result.TargetLayout})");
 
         lock (_stateLock)
         {
@@ -238,40 +310,43 @@ public sealed class InputCaptureEngine : IDisposable
 
     private bool TryManualBreakConvert(nint foreground, nint focus, int layoutId)
     {
-        if (layoutId is not (0x0409 or 0x0422)) return false;
-        var targetId = layoutId == 0x0409 ? 0x0422 : 0x0409;
-        var current = layoutId == 0x0409 ? "EN" : "UK";
-        var target = layoutId == 0x0409 ? "UK" : "EN";
+        var family = LayoutMapper.GetLayoutFamily(layoutId);
+        if (family is not ("EN" or "UK")) return false;
+        var isEn = family == "EN";
+        var target = isEn ? "UK" : "EN";
+        var targetId = TargetLayoutIdForFamily(target);
 
         if (_buffer.Text.Length > 0)
         {
             var raw = _buffer.Text;
-            var converted = LayoutMapper.Convert(raw, layoutId == 0x0409);
+            var converted = LayoutMapper.Convert(raw, isEn);
             if (TextReplacer.TryReplace(foreground, focus, raw, converted, 0, layoutId, targetId))
             {
-                _brain.Upsert(new BrainRule(raw, current, target, converted, "REPLACE", 1, "USER_MANUAL_BREAK", false));
+                _brain.EnqueueUpsert(new BrainRule(raw, family, target, converted, "REPLACE", 1, "USER_MANUAL_BREAK", false));
                 _buffer.Clear();
                 _recentCommitted.Clear();
+                _pendingSwitch = null;
                 lock (_stateLock)
-                    _undo = new UndoEntry(foreground, focus, raw, converted, 0, 0, null, layoutId, current, target);
+                    _undo = new UndoEntry(foreground, focus, raw, converted, 0, 0, null, layoutId, family, target);
                 return true;
             }
         }
         else if (_lastCommitted is { } last && last.Foreground == foreground && last.Focus == focus &&
                  DateTime.UtcNow - last.TimestampUtc < TimeSpan.FromSeconds(15))
         {
-            var converted = LayoutMapper.Convert(last.Word, last.LayoutId == 0x0409);
+            var lastIsEn = LayoutMapper.IsEnglishLayout(last.LayoutId);
+            var converted = LayoutMapper.Convert(last.Word, lastIsEn);
             var convTrailing = last.Trailing is char t && !char.IsWhiteSpace(t)
-                ? LayoutMapper.ConvertPunctuation(t, last.LayoutId == 0x0409)
+                ? LayoutMapper.ConvertPunctuation(t, lastIsEn)
                 : last.Trailing;
             var delLen = last.Word.Length + (last.Trailing.HasValue ? 1 : 0);
-            var targetForLast = last.LayoutId == 0x0409 ? 0x0422 : 0x0409;
-            if (Win32Input.SwitchLayout(focus, targetForLast) &&
-                Win32Input.ReplaceText(delLen, 0, converted, convTrailing))
+            var srcLayout = lastIsEn ? "EN" : "UK";
+            var dstLayout = lastIsEn ? "UK" : "EN";
+            var targetForLast = TargetLayoutIdForFamily(dstLayout);
+            Win32Input.SwitchLayout(focus, targetForLast);
+            if (Win32Input.ReplaceText(delLen, 0, converted, convTrailing))
             {
-                var srcLayout = last.LayoutId == 0x0409 ? "EN" : "UK";
-                var dstLayout = last.LayoutId == 0x0409 ? "UK" : "EN";
-                _brain.Upsert(new BrainRule(last.Word, srcLayout, dstLayout, converted, "REPLACE", 1, "USER_MANUAL_BREAK", false));
+                _brain.EnqueueUpsert(new BrainRule(last.Word, srcLayout, dstLayout, converted, "REPLACE", 1, "USER_MANUAL_BREAK", false));
                 _lastCommitted = null;
                 _recentCommitted.Clear();
                 lock (_stateLock)
@@ -314,7 +389,7 @@ public sealed class InputCaptureEngine : IDisposable
 
         var coreEnd = raw.Length;
         while (coreEnd > 0 && LayoutMapper.IsSentencePunctuation(raw[coreEnd - 1])) coreEnd--;
-        if (coreEnd > 0 && coreEnd < raw.Length && layoutId == 0x0409)
+        if (coreEnd > 0 && coreEnd < raw.Length && LayoutMapper.IsEnglishLayout(layoutId))
         {
             var core = raw[..coreEnd];
             var punct = raw[coreEnd..];
@@ -343,6 +418,9 @@ public sealed class InputCaptureEngine : IDisposable
                 return;
             }
         }
+
+        if (result.Source == "UNSUPPORTED_LAYOUT")
+            HookDiagnostics.Record("SKIP_LAYOUT", $"layout=0x{layoutId:X4} proc={PrivacyGuard.GetForegroundProcessName()} word={raw}");
 
         TrackCommitted(foreground, focus, raw, layoutId, delimiterChar);
         var prevContext = _sentenceContext.ToString();
@@ -414,12 +492,14 @@ public sealed class InputCaptureEngine : IDisposable
 
     private void HandleRuBlock(nint focus)
     {
-        Win32Input.SwitchLayout(focus, 0x0422);
+        Win32Input.SwitchLayout(focus, _lastUkLayoutId);
+        HookDiagnostics.Record("RU_BLOCK", "Switched to UK");
         var msg = "Увага: UASwitcher не працює з мовою агресора. Розкладку перемкнено на українську.";
         RuBlocked?.Invoke(msg);
         AlertRequested?.Invoke(msg);
         _sentenceContext.Clear();
         _recentCommitted.Clear();
+        _pendingSwitch = null;
     }
 
     private async Task TryCloudCorrectionAsync(
@@ -429,8 +509,8 @@ public sealed class InputCaptureEngine : IDisposable
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         try
         {
-            var layout = layoutId == 0x0409 ? "EN" : layoutId == 0x0422 ? "UK" : "";
-            if (layout == "") return;
+            var layout = LayoutMapper.GetLayoutFamily(layoutId);
+            if (layout is not ("EN" or "UK")) return;
 
             var result = await _cloudAi.CorrectAsync(settings, _isPro, layout, previousWords, word, manualSelection: false, ct: cts.Token);
             if (result is null) return;
@@ -438,12 +518,12 @@ public sealed class InputCaptureEngine : IDisposable
             foreach (var pair in result.LearnedPairs)
             {
                 var src = pair.TargetLayout == "UK" ? "EN" : "UK";
-                _brain.Upsert(new BrainRule(pair.Raw, src, pair.TargetLayout, pair.FixedText, pair.Action, 1, "GEMINI_AI", false));
+                _brain.EnqueueUpsert(new BrainRule(pair.Raw, src, pair.TargetLayout, pair.FixedText, pair.Action, 1, "GEMINI_AI", false));
             }
 
             if (result.Action == "BLOCK_RU")
             {
-                _brain.Upsert(new BrainRule(word, layout, "UK", "", "BLOCK_RU", 1, "GEMINI_AI", false));
+                _brain.EnqueueUpsert(new BrainRule(word, layout, "UK", "", "BLOCK_RU", 1, "GEMINI_AI", false));
                 if (!Paused && Win32Input.ForegroundWindow() == foreground)
                     HandleRuBlock(focus);
                 return;
@@ -452,22 +532,22 @@ public sealed class InputCaptureEngine : IDisposable
             if (result.Action == "KEEP")
             {
                 var target = layout == "EN" ? "UK" : "EN";
-                _brain.Upsert(new BrainRule(word, layout, target, word, "KEEP", 1, "GEMINI_AI", false));
+                _brain.EnqueueUpsert(new BrainRule(word, layout, target, word, "KEEP", 1, "GEMINI_AI", false));
                 return;
             }
 
             if (result.Action != "REPLACE") return;
 
-            _brain.Upsert(new BrainRule(word, layout, result.TargetLayout, result.CorrectedText, "REPLACE", 1, "GEMINI_AI", false));
+            _brain.EnqueueUpsert(new BrainRule(word, layout, result.TargetLayout, result.CorrectedText, "REPLACE", 1, "GEMINI_AI", false));
 
             if (Paused || PrivacyGuard.IsPrivateOrExcluded() ||
-                Win32Input.ForegroundWindow() != foreground || Win32Input.FocusedWindow(foreground) != focus)
+                Win32Input.ForegroundWindow() != foreground)
                 return;
 
             if (!_spanTracker.TryCommit(foreground, 6, out var tailLength))
                 return;
 
-            var targetId = result.TargetLayout == "UK" ? 0x0422 : 0x0409;
+            var targetId = TargetLayoutIdForFamily(result.TargetLayout);
             ApplyReplacement(foreground, focus, word, result.CorrectedText, 1 + tailLength,
                 layoutId, result.TargetLayout, "GEMINI_AI", targetId, null, null);
         }
@@ -487,8 +567,8 @@ public sealed class InputCaptureEngine : IDisposable
         if (PrivacyGuard.IsPrivateOrExcluded()) return false;
 
         var layoutId = Win32Input.CurrentLayoutId(foreground);
-        var layout = layoutId == 0x0409 ? "EN" : layoutId == 0x0422 ? "UK" : "";
-        if (layout == "") return false;
+        var layout = LayoutMapper.GetLayoutFamily(layoutId);
+        if (layout is not ("EN" or "UK")) return false;
 
         IDataObject? oldClipboard = null;
         try
@@ -511,7 +591,7 @@ public sealed class InputCaptureEngine : IDisposable
             foreach (var pair in result.LearnedPairs)
             {
                 var src = pair.TargetLayout == "UK" ? "EN" : "UK";
-                _brain.Upsert(new BrainRule(pair.Raw, src, pair.TargetLayout, pair.FixedText, pair.Action, 1, "GEMINI_MANUAL", false));
+                _brain.EnqueueUpsert(new BrainRule(pair.Raw, src, pair.TargetLayout, pair.FixedText, pair.Action, 1, "GEMINI_MANUAL", false));
             }
 
             if (result.Action == "BLOCK_RU")
@@ -522,16 +602,16 @@ public sealed class InputCaptureEngine : IDisposable
 
             if (result.Action != "REPLACE") return false;
             if (sequence != InputSequence || Win32Input.ForegroundWindow() != foreground ||
-                Win32Input.FocusedWindow(foreground) != focus || PrivacyGuard.IsPrivateOrExcluded()) return false;
+                PrivacyGuard.IsPrivateOrExcluded()) return false;
 
-            var targetLayoutId = result.TargetLayout == "UK" ? 0x0422 : 0x0409;
-            if (!Win32Input.SwitchLayout(focus, targetLayoutId)) return false;
+            var targetLayoutId = TargetLayoutIdForFamily(result.TargetLayout);
+            Win32Input.SwitchLayout(focus, targetLayoutId);
 
             Clipboard.SetText(result.CorrectedText, TextDataFormat.UnicodeText);
             SendKeys.SendWait("^v");
             await Task.Delay(150);
 
-            _brain.Upsert(new BrainRule(selected, layout, result.TargetLayout, result.CorrectedText, "REPLACE", 1, "GEMINI_MANUAL", false));
+            _brain.EnqueueUpsert(new BrainRule(selected, layout, result.TargetLayout, result.CorrectedText, "REPLACE", 1, "GEMINI_MANUAL", false));
             AlertRequested?.Invoke("Виділений текст виправлено за допомогою Gemini.");
             return true;
         }
@@ -551,12 +631,17 @@ public sealed class InputCaptureEngine : IDisposable
         int suffixLength, int sourceLayoutId, string targetLayout, string source,
         int? explicitTargetId, char? trailingChar, char? originalTrailing)
     {
-        var targetId = explicitTargetId ?? (targetLayout == "UK" ? 0x0422 : 0x0409);
+        var targetId = explicitTargetId ?? TargetLayoutIdForFamily(targetLayout);
         if (!TextReplacer.TryReplace(foreground, focus, original, corrected, suffixLength, sourceLayoutId, targetId, trailingChar))
+        {
+            HookDiagnostics.Record("REPLACE_FAIL", $"proc={PrivacyGuard.GetForegroundProcessName()} word={original}");
             return;
+        }
 
-        var sourceLayout = sourceLayoutId == 0x0409 ? "EN" : "UK";
-        _brain.Upsert(new BrainRule(original, sourceLayout, targetLayout, corrected, "REPLACE", 1, source, false));
+        var sourceLayout = LayoutMapper.GetLayoutFamily(sourceLayoutId);
+        if (sourceLayout == "") sourceLayout = targetLayout == "UK" ? "EN" : "UK";
+        _brain.EnqueueUpsert(new BrainRule(original, sourceLayout, targetLayout, corrected, "REPLACE", 1, source, false));
+        HookDiagnostics.Record("REPLACE_OK", $"{original} -> {corrected} ({source})");
         lock (_stateLock)
         {
             _undo = new UndoEntry(foreground, focus, original, corrected, suffixLength,
@@ -568,9 +653,9 @@ public sealed class InputCaptureEngine : IDisposable
     private static char? ConvertDelimiter(char delimiterChar, int sourceLayoutId, string targetLayout)
     {
         if (delimiterChar == '\r' || char.IsWhiteSpace(delimiterChar)) return delimiterChar;
-        if (sourceLayoutId == 0x0409 && targetLayout == "UK")
+        if (LayoutMapper.IsEnglishLayout(sourceLayoutId) && targetLayout == "UK")
             return LayoutMapper.ConvertPunctuation(delimiterChar, true);
-        if (sourceLayoutId == 0x0422 && targetLayout == "EN")
+        if (LayoutMapper.IsUkrainianLayout(sourceLayoutId) && targetLayout == "EN")
             return LayoutMapper.ConvertPunctuation(delimiterChar, false);
         return delimiterChar;
     }
@@ -600,4 +685,7 @@ public sealed class InputCaptureEngine : IDisposable
 
     private sealed record LastCommittedEntry(
         nint Foreground, nint Focus, string Word, int LayoutId, char? Trailing, DateTime TimestampUtc);
+
+    private sealed record PendingSwitchState(
+        nint Foreground, string SourceFamily, string TargetFamily, int TargetLayoutId, DateTime UntilUtc);
 }

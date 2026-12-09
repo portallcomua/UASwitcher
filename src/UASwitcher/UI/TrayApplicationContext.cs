@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using UASwitcher.Core;
+using UASwitcher.Native;
 
 namespace UASwitcher.UI;
 
@@ -21,6 +22,10 @@ public sealed class TrayApplicationContext : ApplicationContext
         _uiSync = SynchronizationContext.Current;
         var settings = UserSettings.Load(paths.SettingsFile);
         var dictionary = DictionaryMatcher.LoadBundled();
+        HookDiagnostics.UkDictionaryCount = dictionary.UkWordCount;
+        HookDiagnostics.EnDictionaryCount = dictionary.EnWordCount;
+        HookDiagnostics.NgramModelLoaded = NgramScorer.IsModelLoaded;
+
         _capture = new InputCaptureEngine(new CorrectionEngine(brain, dictionary), brain)
         {
             AutoCorrectionEnabled = settings.AutoCorrectionEnabled
@@ -28,7 +33,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         Localization.Current = settings.Language == "en" ? UiLanguage.English : UiLanguage.Ukrainian;
 
         var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
-        _tray = new NotifyIcon { Icon = appIcon, Text = "UASwitcher 2.1", Visible = true };
+        _tray = new NotifyIcon { Icon = appIcon, Text = "UASwitcher 2.1.1", Visible = true };
         _tray.MouseClick += TrayMouseClick;
         _capture.RuBlocked += message => PostUi(() => RuGuardToastForm.ShowToast(message));
         _capture.AlertRequested += message => PostUi(() => _tray.ShowBalloonTip(4500, "UASwitcher", message, ToolTipIcon.Info));
@@ -82,7 +87,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         {
             _paused = !_paused;
             _capture.Paused = _paused;
-            _tray.Text = _paused ? "UASwitcher 2.1 — paused" : "UASwitcher 2.1";
+            _tray.Text = _paused ? "UASwitcher 2.1.1 — paused" : "UASwitcher 2.1.1";
             RebuildMenu();
         });
         menu.Items.Add(Localization.Get("exit"), null, (_, _) => ExitThread());
@@ -145,7 +150,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             var release = await new GitHubUpdateClient().GetLatestAsync();
             if (release is null) { MessageBox.Show(Localization.Get("release_missing")); return; }
             var tag = release.Tag.TrimStart('v', 'V');
-            var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 1, 0);
+            var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 1, 1);
             if (Version.TryParse(tag, out var latest) && latest > current)
             {
                 var answer = MessageBox.Show(Localization.Get("update_found") + ": " + release.Tag + Environment.NewLine + Environment.NewLine + release.Notes,

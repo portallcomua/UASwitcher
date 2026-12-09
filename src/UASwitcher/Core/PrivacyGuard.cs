@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace UASwitcher.Core;
 
@@ -7,6 +7,8 @@ public static class PrivacyGuard
 {
     private const int GwlStyle = -16;
     private const long EsPassword = 0x20;
+    private const uint ProcessQueryLimitedInformation = 0x1000;
+
     private static readonly string[] PrivateTitleKeywords =
     {
         "Privat24", "Приват24", "Monobank", "monobank", "Ощадбанк", "Oschadbank",
@@ -24,8 +26,6 @@ public static class PrivacyGuard
     private static nint _cachedFocus;
     private static long _cachedTimestampMs;
     private static bool _cachedResult;
-    private static dynamic? _uiAutomation;
-    private static bool _uiAutomationInitAttempted;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct GuiThreadInfo
@@ -41,26 +41,51 @@ public static class PrivacyGuard
 
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint idThread, ref GuiThreadInfo info);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint hwnd, System.Text.StringBuilder text, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint hwnd, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool CloseHandle(nint hObject);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageName(nint hProcess, uint dwFlags, StringBuilder lpExeName, ref int lpdwSize);
 
-    private static bool IsUiAutomationPasswordField()
+    public static string GetProcessName(uint pid)
     {
+        if (pid == 0) return "";
+        var handle = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+        if (handle == 0) return "";
         try
         {
-            if (!_uiAutomationInitAttempted)
-            {
-                _uiAutomationInitAttempted = true;
-                var type = Type.GetTypeFromProgID("UIAutomationClient.CUIAutomation");
-                if (type is not null) _uiAutomation = Activator.CreateInstance(type);
-            }
-            if (_uiAutomation is null) return false;
-            dynamic element = _uiAutomation.GetFocusedElement();
-            object value = element.GetCurrentPropertyValue(30019);
-            return value is bool isPassword && isPassword;
+            var sb = new StringBuilder(260);
+            var size = sb.Capacity;
+            if (!QueryFullProcessImageName(handle, 0, sb, ref size) || size <= 0)
+                return "";
+            return Path.GetFileNameWithoutExtension(sb.ToString(0, size));
         }
-        catch { return false; }
+        catch
+        {
+            return "";
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    public static string GetForegroundProcessName()
+    {
+        var fg = GetForegroundWindow();
+        if (fg == 0) return "";
+        var info = new GuiThreadInfo { cbSize = Marshal.SizeOf<GuiThreadInfo>() };
+        var focus = GetGUIThreadInfo(0, ref info) && info.hwndFocus != 0 ? info.hwndFocus : fg;
+        GetWindowThreadProcessId(focus, out var pid);
+        var name = GetProcessName(pid);
+        if (string.IsNullOrEmpty(name) && focus != fg)
+        {
+            GetWindowThreadProcessId(fg, out var fgPid);
+            name = GetProcessName(fgPid);
+        }
+        return name;
     }
 
     public static bool IsPrivateOrExcluded()
@@ -68,9 +93,23 @@ public static class PrivacyGuard
         var foreground = GetForegroundWindow();
         if (foreground == 0) return true;
 
-        var thread = GetWindowThreadProcessId(foreground, out var pid);
         var info = new GuiThreadInfo { cbSize = Marshal.SizeOf<GuiThreadInfo>() };
-        var focus = GetGUIThreadInfo(thread, ref info) && info.hwndFocus != 0 ? info.hwndFocus : foreground;
+        nint focus = 0;
+        if (GetGUIThreadInfo(0, ref info) && info.hwndFocus != 0)
+        {
+            focus = info.hwndFocus;
+        }
+        else
+        {
+            var thread = GetWindowThreadProcessId(foreground, out _);
+            if (GetGUIThreadInfo(thread, ref info) && info.hwndFocus != 0)
+                focus = info.hwndFocus;
+            else
+                focus = foreground;
+        }
+
+        GetWindowThreadProcessId(foreground, out var fgPid);
+        GetWindowThreadProcessId(focus, out var focusPid);
         var now = Environment.TickCount64;
 
         lock (CacheLock)
@@ -79,7 +118,7 @@ public static class PrivacyGuard
                 return _cachedResult;
         }
 
-        var result = EvaluateUncached(foreground, focus, pid);
+        var result = EvaluateUncached(foreground, focus, fgPid, focusPid);
         lock (CacheLock)
         {
             _cachedForeground = foreground;
@@ -90,26 +129,34 @@ public static class PrivacyGuard
         return result;
     }
 
-    private static bool EvaluateUncached(nint foreground, nint focus, uint pid)
+    private static bool EvaluateUncached(nint foreground, nint focus, uint fgPid, uint focusPid)
     {
-        try
-        {
-            using var process = Process.GetProcessById((int)pid);
-            if (BlockedProcesses.Contains(process.ProcessName)) return true;
-        }
-        catch { return true; }
+        var fgProc = GetProcessName(fgPid);
+        if (!string.IsNullOrEmpty(fgProc) && BlockedProcesses.Contains(fgProc))
+            return true;
 
-        var title = new System.Text.StringBuilder(512);
-        GetWindowText(foreground, title, title.Capacity);
-        var t = title.ToString();
-        if (PrivateTitleKeywords.Any(x => t.Contains(x, StringComparison.OrdinalIgnoreCase))) return true;
+        if (focusPid != 0 && focusPid != fgPid)
+        {
+            var focusProc = GetProcessName(focusPid);
+            if (!string.IsNullOrEmpty(focusProc) && BlockedProcesses.Contains(focusProc))
+                return true;
+        }
+
+        var title = new StringBuilder(512);
+        if (GetWindowText(foreground, title, title.Capacity) > 0)
+        {
+            var t = title.ToString();
+            if (PrivateTitleKeywords.Any(x => t.Contains(x, StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
 
         if (focus != 0)
         {
             var style = GetWindowLongPtr(focus, GwlStyle).ToInt64();
-            if ((style & EsPassword) != 0) return true;
+            if ((style & EsPassword) != 0)
+                return true;
         }
 
-        return IsUiAutomationPasswordField();
+        return false;
     }
 }

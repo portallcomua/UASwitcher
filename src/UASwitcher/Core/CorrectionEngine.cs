@@ -16,8 +16,8 @@ public sealed class CorrectionEngine
         converted = "";
         if (string.IsNullOrWhiteSpace(word) || word.Length < 2)
             return false;
-        var current = sourceLayoutId switch { 0x0409 => "EN", 0x0422 => "UK", _ => "" };
-        if (current == "" || current == targetLayout) return false;
+        var current = LayoutMapper.GetLayoutFamily(sourceLayoutId);
+        if (current is not ("EN" or "UK") || current == targetLayout) return false;
 
         converted = LayoutMapper.Convert(word, current == "EN");
         if (string.Equals(word, converted, StringComparison.Ordinal)) return false;
@@ -36,11 +36,11 @@ public sealed class CorrectionEngine
         if (string.IsNullOrWhiteSpace(token) || token.Length < 3 || TechnicalTokenFilter.ShouldBypass(token))
             return CorrectionResult.Keep(token, "TECHNICAL_OR_SHORT");
 
-        if (layoutId == 0x0419 || RussianGuard.IsStrongRussian(token, layoutId))
+        if (LayoutMapper.IsRussianLayout(layoutId) || RussianGuard.IsStrongRussian(token, layoutId))
             return new CorrectionResult("BLOCK_RU", token, "UK", "RU_GUARD");
 
-        var current = layoutId switch { 0x0409 => "EN", 0x0422 => "UK", _ => "" };
-        if (current == "") return CorrectionResult.Keep(token, "UNSUPPORTED_LAYOUT");
+        var current = LayoutMapper.GetLayoutFamily(layoutId);
+        if (current is not ("EN" or "UK")) return CorrectionResult.Keep(token, "UNSUPPORTED_LAYOUT");
 
         var target = current == "EN" ? "UK" : "EN";
         var learned = _brain.Find(token, current, target);
@@ -58,7 +58,8 @@ public sealed class CorrectionEngine
         if (string.IsNullOrWhiteSpace(token))
             return CorrectionResult.Keep(token, "TECHNICAL_OR_EMPTY");
 
-        var allowUkDotWord = layoutId == 0x0409
+        var isEnglish = LayoutMapper.IsEnglishLayout(layoutId);
+        var allowUkDotWord = isEnglish
             && token.Contains('.')
             && !token.Contains("://", StringComparison.Ordinal)
             && !token.Contains('@')
@@ -70,11 +71,11 @@ public sealed class CorrectionEngine
         if (!allowUkDotWord && TechnicalTokenFilter.ShouldBypass(token))
             return CorrectionResult.Keep(token, "TECHNICAL_OR_EMPTY");
 
-        if (layoutId == 0x0419 || RussianGuard.IsStrongRussian(token, layoutId))
+        if (LayoutMapper.IsRussianLayout(layoutId) || RussianGuard.IsStrongRussian(token, layoutId))
             return new CorrectionResult("BLOCK_RU", token, "UK", "RU_GUARD");
 
-        var current = layoutId switch { 0x0409 => "EN", 0x0422 => "UK", _ => "" };
-        if (current == "") return CorrectionResult.Keep(token, "UNSUPPORTED_LAYOUT");
+        var current = LayoutMapper.GetLayoutFamily(layoutId);
+        if (current is not ("EN" or "UK")) return CorrectionResult.Keep(token, "UNSUPPORTED_LAYOUT");
 
         var target = current == "EN" ? "UK" : "EN";
         var learned = _brain.Find(token, current, target);

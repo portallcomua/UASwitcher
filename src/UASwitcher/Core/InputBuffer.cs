@@ -12,6 +12,12 @@ public sealed class InputBuffer
             _text.Append(c);
     }
 
+    public void AddChar(char c)
+    {
+        if (!char.IsControl(c))
+            _text.Append(c);
+    }
+
     public void SetText(string text)
     {
         _text.Clear();

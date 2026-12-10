@@ -21,20 +21,20 @@ jobs:
       - name: Run regression suite
         run: dotnet test tests/UASwitcher.Tests/UASwitcher.Tests.csproj -c Release
       - name: Publish portable x64
-        run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+        run: dotnet publish src/UASwitcher/UASwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -o artifacts/portable
       - name: Package portable ZIP
         shell: pwsh
-        run: Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/UASwitcher-2.1.1-win-x64-portable.zip
+        run: Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/UASwitcher-2.1.2-win-x64-portable.zip
       - name: Build Windows installer
         shell: pwsh
         run: |
           $source = Join-Path $PWD 'artifacts\portable'
           $output = Join-Path $PWD 'artifacts\installer'
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss "/DAppVersion=2.1.1" "/DSourceDir=$source" "/DOutputDir=$output"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\UASwitcher.iss "/DAppVersion=2.1.2" "/DSourceDir=$source" "/DOutputDir=$output"
       - uses: actions/upload-artifact@v4
         with:
-          name: UASwitcher-2.1.1-win-x64
+          name: UASwitcher-2.1.2-win-x64
           path: |
-            artifacts/UASwitcher-2.1.1-win-x64-portable.zip
+            artifacts/UASwitcher-2.1.2-win-x64-portable.zip
             artifacts/installer/UASwitcher-Setup.exe
           if-no-files-found: error

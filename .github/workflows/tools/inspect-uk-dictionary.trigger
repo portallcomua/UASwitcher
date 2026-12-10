@@ -1,0 +1,1 @@
+Trigger archive structure inspection only; do not commit downloaded third-party data before license and format review.
